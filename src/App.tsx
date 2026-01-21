@@ -372,6 +372,11 @@ export default function App() {
     [],
   );
   const [greetIdx, setGreetIdx] = useState(0);
+  const [now, setNow] = useState<Date>(new Date());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
   useEffect(() => {
     if (state.introDone) return;
     const id = window.setInterval(
@@ -382,6 +387,16 @@ export default function App() {
   }, [state.introDone, greetings.length]);
 
   const startIntro = () => {
+    // Try to enter fullscreen on the user gesture (Start button). Some browsers
+    // require a direct user interaction for the Fullscreen API to succeed.
+    try {
+      const el: any = document.documentElement;
+      if (el.requestFullscreen) el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } catch (e) {
+      // ignore if not allowed
+    }
+
     setState((s) => ({ ...s, introDone: true }));
   };
 
@@ -724,11 +739,13 @@ export default function App() {
 
         {/* Main content wrapper */}
         <div className="min-h-full w-full">
-          {/* Fake status bar */}
-          {/**
-          <div className="px-5 flex items-center justify-between text-zinc-900/80 bg-pink-100/50">
+          {/* Status bar (uses safe-area inset; shows time + icons) */}
+          <div
+            className="px-5 flex items-center justify-between text-zinc-900/80 bg-pink-100/50"
+            style={{ paddingTop: "env(safe-area-inset-top)" }}
+          >
             <div className="text-sm font-semibold">
-              {new Date().toLocaleTimeString([], {
+              {now.toLocaleTimeString([], {
                 hour: "2-digit",
                 minute: "2-digit",
               })}
@@ -737,7 +754,6 @@ export default function App() {
               <StatusIcons />
             </div>
           </div>
-          */}
 
           {/* Screen content */}
           {screen === "home" && (
