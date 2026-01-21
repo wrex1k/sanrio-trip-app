@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import IosButton from "./components/IosButton";
+import BlurModal from "./components/BlurModal";
 import JSZip from "jszip";
 
 const RESET_PASS = "resetapp";
-const CAMERA_PIN = "1234"; // TODO: change password
-const TEXT_PASS = ["mymelody", "mymelody"]; // normalized comparison
+const CAMERA_PIN = "1234";
+const TEXT_PASS = ["mymelody", "mymelody"];
 
 const LS_KEY = "sanrio_trip_state_v2";
 
@@ -29,7 +31,7 @@ type AppState = {
   checkInAt: number | null;
   checkOutAt: number | null;
   tripEvents: TripEvent[];
-  photoNotes: Record<string, string>; // photoId -> note (entered in Memories)
+  photoNotes: Record<string, string>;
 };
 
 type PhotoRecord = {
@@ -91,9 +93,6 @@ function haptic() {
   } catch {}
 }
 
-/**
- * localStorage
- */
 function loadState(): AppState {
   try {
     const raw = localStorage.getItem(LS_KEY);
@@ -115,9 +114,6 @@ function saveState(s: AppState) {
   localStorage.setItem(LS_KEY, JSON.stringify(s));
 }
 
-/**
- * IndexedDB photos
- */
 const DB_NAME = "sanrio_trip_db";
 const DB_VERSION = 1;
 const STORE = "photos";
@@ -182,102 +178,25 @@ async function idbDeletePhoto(id: string) {
   db.close();
 }
 
-/**
- * UI primitives
- */
 function classNames(...xs: Array<string | false | undefined | null>) {
   return xs.filter(Boolean).join(" ");
 }
 
-function BlurModal({
-  open,
-  title,
-  children,
-  onClose,
-  disableOutsideClose,
-  variant = "center",
-}: {
-  open: boolean;
-  title: string;
-  children: React.ReactNode;
-  onClose: () => void;
-  disableOutsideClose?: boolean;
-  variant?: "center" | "alert" | "actionsheet" | "form";
-}) {
-  if (!open) return null;
 
-  const containerAlign =
-    variant === "actionsheet"
-      ? "items-end justify-center"
-      : "items-center justify-center";
 
-  const innerClass =
-    variant === "alert"
-      ? "relative w-full max-w-xs rounded-lg bg-white/95 shadow-lg p-4"
-      : variant === "actionsheet"
-        ? "relative w-full max-w-md rounded-t-[18px] bg-white/95 shadow-2xl p-3"
-        : variant === "form"
-          ? "relative w-full max-w-md rounded-[20px] bg-white/90 shadow-2xl overflow-hidden"
-          : "relative w-full max-w-sm rounded-[28px] bg-white/75 backdrop-blur-xl shadow-2xl p-5";
-
+function Toast({ text, offset = 90 }: { text: string; offset?: number }) {
   return (
     <div
-      className={`fixed inset-0 z-50 flex ${containerAlign} px-5`}
-      onMouseDown={(e) => {
-        if (disableOutsideClose) return;
-        if (e.target === e.currentTarget) onClose();
-      }}
+      className="fixed z-50 left-1/2 -translate-x-1/2 animate-[fadeIn_0.2s_ease-out]"
+      style={{ bottom: `calc(env(safe-area-inset-bottom) + ${offset}px)` }}
     >
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-
-      <div className={innerClass} role="dialog" aria-modal="true">
-        {variant === "form" ? (
-          <div>
-            <div className="flex items-center justify-between px-4 py-3 border-b">
-              <div className="text-sm font-semibold text-zinc-900">{title}</div>
-              <button
-                className="text-sm text-zinc-700 font-medium px-3 py-1 rounded-full hover:bg-zinc-100"
-                onClick={onClose}
-              >
-                Done
-              </button>
-            </div>
-            <div className="p-4">{children}</div>
-          </div>
-        ) : (
-          <div>
-            {variant === "alert" ? (
-              <div className="mb-2 text-center font-semibold text-sm text-zinc-900">
-                {title}
-              </div>
-            ) : (
-              <div className="text-center font-semibold text-lg text-zinc-900">
-                {title}
-              </div>
-            )}
-            <div className={variant === "actionsheet" ? "mt-1" : "mt-4"}>
-              {children}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Toast({ text }: { text: string }) {
-  return (
-    <div className="fixed z-50 left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+90px)]">
-      <div className="rounded-full bg-zinc-900/75 text-white text-sm px-4 py-2 shadow-lg backdrop-blur">
+      <div className="rounded-full bg-zinc-900/90 text-white text-sm px-4 py-2 shadow-lg backdrop-blur">
         {text}
       </div>
     </div>
   );
 }
 
-/**
- * Asset paths (public/)
- */
 const ASSETS = {
   wallpaper: "/assets/wallpapers/wall.jpg",
   widget: "/assets/widgets/widget.png",
@@ -288,32 +207,26 @@ const ASSETS = {
     checkOut: "/assets/icons/Clock.png",
     memories: "/assets/icons/Notes.png",
     export: "/assets/icons/Files.png",
-    settings: "/assets/icons/Settings.png", // settings ikona
+    settings: "/assets/icons/Settings.png",
   } as Record<string, string>,
 };
 
 type Screen = "home" | "gallery" | "checkout" | "memories";
 
-/**
- * MAIN APP
- */
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadState());
   const [screen, setScreen] = useState<Screen>("home");
-  // settings modal
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // reset modal (settings -> password -> reset app)
   const [resetOpen, setResetOpen] = useState(false);
   const [resetPw, setResetPw] = useState("");
   const [resetStatus, setResetStatus] = useState<"idle" | "ok" | "bad">("idle");
   const [resetShake, setResetShake] = useState(false);
 
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; offset?: number } | null>(null);
   const toastTimer = useRef<number | null>(null);
 
   const [isMobile, setIsMobile] = useState<boolean>(() => isPhoneWidth());
 
-  // password modal
   const [pwOpen, setPwOpen] = useState(false);
   const [pwFor, setPwFor] = useState<UnlockKey | null>(null);
   const [pwValue, setPwValue] = useState("");
@@ -335,17 +248,29 @@ export default function App() {
     id: string;
     blobUrl: string;
   } | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [swipeDx, setSwipeDx] = useState(0);
+  const [swipeActive, setSwipeActive] = useState(false);
+  const [swipeAnimating, setSwipeAnimating] = useState(false);
 
   const tripActive = !!state.checkInAt && !state.checkOutAt;
   const memoryMode = !!state.checkOutAt;
 
-  const showToast = (t: string) => {
-    setToast(t);
+  const showToast = (t: string | { text: string; duration?: number; offset?: number }) => {
+    let text: string;
+    let duration = 2000;
+    let offset = 90; // px
+    if (typeof t === "string") {
+      text = t;
+    } else {
+      text = t.text;
+      if (typeof t.duration === "number") duration = t.duration;
+      if (typeof t.offset === "number") offset = t.offset;
+    }
+
+    setToast({ text, offset });
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(
-      () => setToast(null),
-      2000,
-    ) as unknown as number;
+    toastTimer.current = window.setTimeout(() => setToast(null), duration) as unknown as number;
   };
 
   const refreshPhotos = async () => {
@@ -355,10 +280,8 @@ export default function App() {
 
   useEffect(() => {
     refreshPhotos();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Intro auto screen
   const greetings = useMemo(
     () => [
       "Hello",
@@ -373,10 +296,12 @@ export default function App() {
   );
   const [greetIdx, setGreetIdx] = useState(0);
   const [now, setNow] = useState<Date>(new Date());
+  
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(t);
   }, []);
+  
   useEffect(() => {
     if (state.introDone) return;
     const id = window.setInterval(
@@ -387,15 +312,11 @@ export default function App() {
   }, [state.introDone, greetings.length]);
 
   const startIntro = () => {
-    // Try to enter fullscreen on the user gesture (Start button). Some browsers
-    // require a direct user interaction for the Fullscreen API to succeed.
     try {
       const el: any = document.documentElement;
       if (el.requestFullscreen) el.requestFullscreen();
       else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-    } catch (e) {
-      // ignore if not allowed
-    }
+    } catch (e) {}
 
     setState((s) => ({ ...s, introDone: true }));
   };
@@ -418,11 +339,9 @@ export default function App() {
     const v = normalizePass(pwValue);
     let ok = false;
 
-    // MAIN PIN unlocks camera + gallery
     if (pwFor === "camera" || pwFor === "gallery") {
       ok = v === normalizePass(CAMERA_PIN);
     } else {
-      // text password unlocks the icon you tapped (used for checkIn initially, or any future)
       ok = TEXT_PASS.includes(v);
     }
 
@@ -436,11 +355,9 @@ export default function App() {
 
     setPwStatus("ok");
 
-    // apply unlock rules
     if (pwFor === "camera" || pwFor === "gallery") {
       unlock("camera");
       unlock("gallery");
-      // also allow check-in without password? we keep as is; checkIn already true by default.
     } else if (pwFor === "checkIn") {
       unlock("checkIn");
     } else if (pwFor === "checkOut") {
@@ -459,8 +376,25 @@ export default function App() {
   };
 
   const tapIcon = (key: UnlockKey) => {
-    // After checkout, only memories + export active
     if (memoryMode && key !== "memories" && key !== "export") return;
+
+    // memories and export should not prompt for password — they remain locked
+    // until check-out happens. If user hasn't checked out yet, ignore tap.
+    if (key === "memories" || key === "export") {
+      if (!state.checkOutAt) {
+        showToast({ text: "Locked until check-out", duration: 3500, offset: 130 });
+        return;
+      }
+      // if check-out already happened, proceed (they are unlocked by doCheckOut)
+      if (key === "memories") {
+        setScreen("memories");
+        return;
+      }
+      if (key === "export") {
+        openExportConfirm();
+        return;
+      }
+    }
 
     const isUnlocked = state.unlocked[key];
 
@@ -469,7 +403,6 @@ export default function App() {
       return;
     }
 
-    // unlocked behavior
     if (key === "camera") {
       fileInputRef.current?.click();
       return;
@@ -487,7 +420,11 @@ export default function App() {
       return;
     }
     if (key === "checkOut") {
-      setScreen("checkout");
+      setConfirm({
+        title: "Confirm action",
+        text: "Save check-out now?",
+        onConfirm: () => doCheckOut(),
+      });
       return;
     }
     if (key === "memories") {
@@ -524,7 +461,6 @@ export default function App() {
       ],
     }));
     showToast("Check-out saved");
-    // move to memories
     window.setTimeout(() => setScreen("memories"), 350);
   };
 
@@ -622,28 +558,19 @@ export default function App() {
     showToast("Download started");
   };
 
-  // Delete entire IndexedDB used by the app
   const clearAllPhotos = async () => {
     try {
-      // Delete database entirely
       const delReq = indexedDB.deleteDatabase(DB_NAME);
       await new Promise<void>((resolve, reject) => {
         delReq.onsuccess = () => resolve();
         delReq.onerror = () => reject(delReq.error);
         delReq.onblocked = () => resolve();
       });
-    } catch (e) {
-      // ignore
-    }
-    // refresh in-memory photos
+    } catch (e) {}
     setPhotos([]);
   };
 
-  /**
-   * Timeline items
-   */
   const timelineItems = useMemo(() => {
-    // Merge events; ensure checkin/checkout appear if timestamps exist even if no event
     let events = [...state.tripEvents];
 
     if (state.checkInAt && !events.some((e) => e.type === "checkin")) {
@@ -657,24 +584,64 @@ export default function App() {
       });
     }
 
-    // sort ascending
     events.sort((a, b) => a.at - b.at);
     return events;
   }, [state.tripEvents, state.checkInAt, state.checkOutAt]);
 
-  /**
-   * RENDER
-   */
-  // Nastav pozadie na body element
   useEffect(() => {
-    const prev = document.body.style.background;
-    document.body.style.background = `url(${ASSETS.wallpaper}) center/cover fixed`;
+    const prevBody = {
+      backgroundImage: document.body.style.backgroundImage,
+      backgroundSize: document.body.style.backgroundSize,
+      backgroundPosition: document.body.style.backgroundPosition,
+      backgroundRepeat: document.body.style.backgroundRepeat,
+      backgroundAttachment: document.body.style.backgroundAttachment,
+      minHeight: document.body.style.minHeight,
+      backgroundColor: document.body.style.backgroundColor,
+    };
+    const prevHtml = {
+      backgroundImage: document.documentElement.style.backgroundImage,
+      backgroundSize: document.documentElement.style.backgroundSize,
+      backgroundPosition: document.documentElement.style.backgroundPosition,
+      backgroundRepeat: document.documentElement.style.backgroundRepeat,
+      backgroundColor: document.documentElement.style.backgroundColor,
+      minHeight: document.documentElement.style.minHeight,
+    };
+
+    const url = `url(${ASSETS.wallpaper})`;
+    // Apply wallpaper to root element only to avoid double layering
+    document.documentElement.style.backgroundImage = url;
+    document.documentElement.style.backgroundSize = "cover";
+    document.documentElement.style.backgroundPosition = "center center";
+    document.documentElement.style.backgroundRepeat = "no-repeat";
+    document.documentElement.style.backgroundColor = "#fdf2f8";
+    document.documentElement.style.minHeight = "100dvh";
+
+    // Clear body background so only a single background is visible and the wallpaper fits fullscreen
+    document.body.style.backgroundImage = "";
+    document.body.style.backgroundSize = "";
+    document.body.style.backgroundPosition = "";
+    document.body.style.backgroundRepeat = "";
+    document.body.style.backgroundAttachment = "";
+    document.body.style.minHeight = "100dvh";
+    document.body.style.backgroundColor = "transparent";
+
     return () => {
-      document.body.style.background = prev;
+      document.body.style.backgroundImage = prevBody.backgroundImage || "";
+      document.body.style.backgroundSize = prevBody.backgroundSize || "";
+      document.body.style.backgroundPosition = prevBody.backgroundPosition || "";
+      document.body.style.backgroundRepeat = prevBody.backgroundRepeat || "";
+      document.body.style.backgroundAttachment = prevBody.backgroundAttachment || "";
+      document.body.style.minHeight = prevBody.minHeight || "";
+      document.body.style.backgroundColor = prevBody.backgroundColor || "";
+      document.documentElement.style.backgroundImage = prevHtml.backgroundImage || "";
+      document.documentElement.style.backgroundSize = prevHtml.backgroundSize || "";
+      document.documentElement.style.backgroundPosition = prevHtml.backgroundPosition || "";
+      document.documentElement.style.backgroundRepeat = prevHtml.backgroundRepeat || "";
+      document.documentElement.style.backgroundColor = prevHtml.backgroundColor || "";
+      document.documentElement.style.minHeight = prevHtml.minHeight || "";
     };
   }, []);
 
-  // Zakáž scrollovanie stránky keď sme na Home obrazovke
   useEffect(() => {
     const prev = document.body.style.overflow;
     if (screen === "home") {
@@ -687,11 +654,101 @@ export default function App() {
     };
   }, [screen]);
 
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
+
+  // Edge-swipe (left -> right) to go back to Home like iPhone
+  useEffect(() => {
+    // interactive edge-swipe (iPhone-like) with visual feedback
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+    const EDGE = 28;
+
+    function onTouchStart(e: TouchEvent) {
+      if (confirm || pwOpen || settingsOpen || resetOpen || momentOpen || preview) return;
+      const t = e.touches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+      tracking = startX <= EDGE;
+      if (tracking) {
+        setSwipeAnimating(false);
+        setSwipeActive(true);
+      }
+    }
+
+    function onTouchMove(e: TouchEvent) {
+      if (!tracking) return;
+      const t = e.touches[0];
+      const dx = Math.max(0, t.clientX - startX);
+      const dy = Math.abs(t.clientY - startY);
+      // if vertical gesture dominates, cancel tracking
+      if (dy > 30 && dy > dx * 0.6) {
+        tracking = false;
+        setSwipeActive(false);
+        setSwipeDx(0);
+        return;
+      }
+      e.preventDefault();
+      setSwipeDx(dx);
+    }
+
+    function onTouchEnd(e: TouchEvent) {
+      if (!tracking) return;
+      const t = e.changedTouches[0];
+      const dx = Math.max(0, t.clientX - startX);
+      tracking = false;
+      const threshold = Math.min(window.innerWidth * 0.25, 140);
+      if (dx > threshold && screen !== "home") {
+        // complete the transition
+        setSwipeAnimating(true);
+        setSwipeDx(window.innerWidth);
+        window.setTimeout(() => {
+          setSwipeAnimating(false);
+          setSwipeActive(false);
+          setSwipeDx(0);
+          setScreen("home");
+        }, 220);
+      } else {
+        // cancel, animate back
+        setSwipeAnimating(true);
+        setSwipeDx(0);
+        window.setTimeout(() => {
+          setSwipeAnimating(false);
+          setSwipeActive(false);
+        }, 200);
+      }
+    }
+
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd);
+    return () => {
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+    };
+  }, [confirm, pwOpen, settingsOpen, resetOpen, momentOpen, preview, screen]);
+
+  const contentStyle: React.CSSProperties = (() => {
+    if (!swipeActive && !swipeAnimating) return {};
+    const w = typeof window !== "undefined" ? window.innerWidth : 375;
+    const progress = Math.min(1, swipeDx / w);
+    const scale = 1 - progress * 0.02; // slight scale like iOS
+    const shadowOpacity = 0.45 * progress;
+    return {
+      transform: `translateX(${swipeDx}px) scale(${scale})`,
+      transition: swipeAnimating ? "transform 200ms ease-out" : "none",
+      boxShadow: `-40px 0 60px rgba(2,6,23,${shadowOpacity})`,
+      borderRadius: progress > 0 ? 18 : 0,
+      overflow: "hidden",
+    } as React.CSSProperties;
+  })();
+
   return (
     <div className="min-h-full w-full text-zinc-900">
-      {/* Soft overlay for readability */}
-      <div className="min-h-full w-full">
-        {/* Desktop guard */}
+      <div ref={contentRef} style={contentStyle} className="min-h-full w-full">
         {!isMobile && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
             <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
@@ -704,7 +761,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Intro */}
         {!state.introDone && (
           <div className="fixed inset-0 z-40 flex flex-col items-center justify-center px-6">
             <div className="absolute inset-0 bg-pink-200/50 backdrop-blur-sm" />
@@ -712,17 +768,11 @@ export default function App() {
               <div className="text-5xl font-semibold tracking-tight drop-shadow-sm">
                 {greetings[greetIdx]}
               </div>
-              <button
-                className="mt-10 w-full rounded-full bg-white/80 backdrop-blur px-6 py-4 shadow-xl font-semibold active:scale-[0.98] transition"
-                onClick={startIntro}
-              >
-                Start
-              </button>
+              <IosButton onClick={startIntro}>Start</IosButton>
             </div>
           </div>
         )}
 
-        {/* Hidden camera input */}
         <input
           ref={fileInputRef}
           type="file"
@@ -731,31 +781,12 @@ export default function App() {
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0] || null;
-            // reset so same file can be selected again
             e.currentTarget.value = "";
             onCaptureFile(file);
           }}
         />
 
-        {/* Main content wrapper */}
         <div className="min-h-full w-full">
-          {/* Status bar (uses safe-area inset; shows time + icons) */}
-          <div
-            className="px-5 flex items-center justify-between text-zinc-900/80 bg-pink-100/50"
-            style={{ paddingTop: "env(safe-area-inset-top)" }}
-          >
-            <div className="text-sm font-semibold">
-              {now.toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </div>
-            <div className="flex items-center gap-2">
-              <StatusIcons />
-            </div>
-          </div>
-
-          {/* Screen content */}
           {screen === "home" && (
             <HomeScreen
               state={state}
@@ -777,22 +808,7 @@ export default function App() {
             />
           )}
 
-          {screen === "checkout" && (
-            <CheckOutScreen
-              onBack={() => setScreen("home")}
-              canCheckOut={!!state.checkInAt && !state.checkOutAt}
-              onCheckOut={() =>
-                setConfirm({
-                  title: "Confirm action",
-                  text: "Check out now?",
-                  onConfirm: () => {
-                    setConfirm(null);
-                    doCheckOut();
-                  },
-                })
-              }
-            />
-          )}
+          {/* Check-out screen removed: check-out now uses a confirmation modal triggered from the Dock */}
 
           {screen === "memories" && (
             <MemoriesScreen
@@ -806,7 +822,6 @@ export default function App() {
           )}
         </div>
 
-        {/* Dock */}
         <Dock
           memoryMode={memoryMode}
           unlocked={state.unlocked}
@@ -815,60 +830,45 @@ export default function App() {
           onHome={() => setScreen("home")}
         />
 
-        {/* Settings modal */}
+        {/* Settings Modal - iOS ActionSheet */}
         <BlurModal
           open={settingsOpen}
-          title="Settings"
           onClose={() => setSettingsOpen(false)}
-          variant="form"
-        >
-          <div className="text-center text-sm text-zinc-700">
-            <div className="mb-3">For developer only</div>
-            <button
-              className="w-full rounded-full bg-white/80 backdrop-blur px-6 py-3 shadow font-semibold active:scale-[0.98] transition"
-              onClick={() => {
+          variant="actionsheet"
+          buttons={[
+            {
+              label: "Reset app",
+              onPress: () => {
                 setResetPw("");
                 setResetStatus("idle");
                 setResetShake(false);
                 setResetOpen(true);
                 setSettingsOpen(false);
-              }}
-            >
-              Reset app
-            </button>
-          </div>
-        </BlurModal>
+              },
+              role: "destructive",
+            },
+            {
+              label: "Cancel",
+              role: "cancel",
+              onPress: () => setSettingsOpen(false),
+            },
+          ]}
+        />
 
-        {/* Reset password modal */}
+        {/* Reset Password Modal */}
         <BlurModal
           open={resetOpen}
-          title="Enter password to reset"
+          title="Reset App"
           onClose={() => setResetOpen(false)}
           variant="alert"
-        >
-          <div
-            className={classNames(
-              "transition",
-              resetShake && "animate-[shake_0.45s_ease-in-out]",
-            )}
-          >
-            <input
-              value={resetPw}
-              onChange={(e) => setResetPw(e.target.value)}
-              className="w-full rounded-2xl px-4 py-3 bg-white/80 backdrop-blur shadow-inner outline-none text-base"
-              placeholder="Password"
-              type="text"
-              inputMode="text"
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <button
-              className="mt-3 w-full rounded-full bg-white/80 backdrop-blur px-6 py-3 shadow font-semibold active:scale-[0.98] transition"
-              onClick={async () => {
+          buttons={[
+            { label: "Cancel", role: "cancel", onPress: () => setResetOpen(false) },
+            {
+              label: "Reset",
+              role: "destructive",
+              onPress: async () => {
                 const v = normalizePass(resetPw);
-                const ok =
-                  v === normalizePass(RESET_PASS) || TEXT_PASS.includes(v);
+                const ok = v === normalizePass(RESET_PASS) || TEXT_PASS.includes(v);
                 if (!ok) {
                   setResetStatus("bad");
                   setResetShake(true);
@@ -876,49 +876,21 @@ export default function App() {
                   window.setTimeout(() => setResetShake(false), 450);
                   return;
                 }
-
                 setResetStatus("ok");
-                // perform reset: clear localStorage, clear photos DB, reset state
                 localStorage.removeItem(LS_KEY);
                 await clearAllPhotos();
                 setState(defaultState);
                 setResetOpen(false);
                 showToast("App reset");
-              }}
-            >
-              Reset
-            </button>
-
-            <div className="mt-3 text-center text-sm font-semibold">
-              {resetStatus === "bad" && (
-                <span className="text-rose-600">ACCESS DENIED</span>
-              )}
-              {resetStatus === "ok" && (
-                <span className="text-emerald-700">RESET</span>
-              )}
-              {resetStatus === "idle" && (
-                <span className="text-zinc-600"> </span>
-              )}
-            </div>
-          </div>
-        </BlurModal>
-
-        {/* Password modal */}
-        <BlurModal
-          open={pwOpen}
-          title="Enter password"
-          onClose={() => setPwOpen(false)}
+              },
+            },
+          ]}
         >
-          <div
-            className={classNames(
-              "transition",
-              shake && "animate-[shake_0.45s_ease-in-out]",
-            )}
-          >
+          <div className={classNames("transition", resetShake && "animate-[shake_0.45s_ease-in-out]")}>
             <input
-              value={pwValue}
-              onChange={(e) => setPwValue(e.target.value)}
-              className="w-full rounded-2xl px-4 py-3 bg-white/80 backdrop-blur shadow-inner outline-none text-base"
+              value={resetPw}
+              onChange={(e) => setResetPw(e.target.value)}
+              className="w-full rounded-xl px-4 py-3 bg-zinc-100 text-base outline-none focus:bg-zinc-200/50 transition"
               placeholder="Password"
               type="text"
               inputMode="text"
@@ -926,63 +898,75 @@ export default function App() {
               autoComplete="off"
               spellCheck={false}
             />
-            <button
-              className="mt-3 w-full rounded-full bg-white/80 backdrop-blur px-6 py-3 shadow font-semibold active:scale-[0.98] transition"
-              onClick={handlePasswordOK}
-            >
-              OK
-            </button>
-
-            <div className="mt-3 text-center text-sm font-semibold">
-              {pwStatus === "bad" && (
-                <span className="text-rose-600">ACCESS DENIED</span>
-              )}
-              {pwStatus === "ok" && (
-                <span className="text-emerald-700">ACCESS GRANTED</span>
-              )}
-              {pwStatus === "idle" && <span className="text-zinc-600"> </span>}
-            </div>
+            {resetStatus === "bad" && (
+              <div className="mt-2 text-[13px] text-red-500 text-center">Access Denied</div>
+            )}
+            {resetStatus === "ok" && (
+              <div className="mt-2 text-[13px] text-green-600 text-center">Reset Complete</div>
+            )}
           </div>
-          <style>{`
-            @keyframes shake {
-              0% { transform: translateX(0); }
-              20% { transform: translateX(-10px); }
-              40% { transform: translateX(10px); }
-              60% { transform: translateX(-6px); }
-              80% { transform: translateX(6px); }
-              100% { transform: translateX(0); }
-            }
-          `}</style>
         </BlurModal>
 
-        {/* Confirm modal */}
+        {/* Password Modal */}
+        <BlurModal
+          open={pwOpen}
+          title="Enter Password"
+          onClose={() => setPwOpen(false)}
+          variant="alert"
+          buttons={[
+            { label: "Cancel", role: "cancel", onPress: () => setPwOpen(false) },
+            { label: "OK", role: "default", onPress: () => handlePasswordOK() },
+          ]}
+        >
+          <div className={classNames("transition", shake && "animate-[shake_0.45s_ease-in-out]")}>
+            <input
+              value={pwValue}
+              onChange={(e) => setPwValue(e.target.value)}
+              className="w-full rounded-xl px-4 py-3 bg-zinc-100 text-base outline-none focus:bg-zinc-200/50 transition"
+              placeholder="Password"
+              type="text"
+              inputMode="text"
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            {pwStatus === "bad" && (
+              <div className="mt-2 text-[13px] text-red-500 text-center">Access Denied</div>
+            )}
+            {pwStatus === "ok" && (
+              <div className="mt-2 text-[13px] text-green-600 text-center">Access Granted</div>
+            )}
+          </div>
+        </BlurModal>
+
+        {/* Confirm Modal */}
         <BlurModal
           open={!!confirm}
           title={confirm?.title || ""}
           onClose={() => setConfirm(null)}
-          variant="actionsheet"
+          variant="alert"
+          buttons={[
+            { label: "Confirm", role: "default", onPress: () => { confirm?.onConfirm(); setConfirm(null); } }
+          ]}
         >
-          <div className="text-center text-sm text-zinc-700">
-            {confirm?.text}
-          </div>
-          <button
-            className="mt-4 w-full rounded-full bg-white/80 backdrop-blur px-6 py-3 shadow font-semibold active:scale-[0.98] transition"
-            onClick={() => confirm?.onConfirm()}
-          >
-            Confirm
-          </button>
+          {confirm?.text}
         </BlurModal>
 
-        {/* Add moment modal */}
+        {/* Add Moment Modal */}
         <BlurModal
           open={momentOpen}
-          title="Add moment"
+          title="Add Moment"
           onClose={() => setMomentOpen(false)}
+          variant="form"
+          buttons={[
+            { label: "Cancel", role: "cancel", onPress: () => setMomentOpen(false) },
+            { label: "Save", role: "default", onPress: () => { addMoment(); } , disabled: !momentText.trim() },
+          ]}
         >
           <input
             value={momentText}
             onChange={(e) => setMomentText(e.target.value)}
-            className="w-full rounded-2xl px-4 py-3 bg-white/80 backdrop-blur shadow-inner outline-none text-base"
+            className="w-full rounded-xl px-4 py-3 bg-zinc-100 text-base outline-none focus:bg-zinc-200/50 transition"
             placeholder="Write a short note"
             type="text"
             inputMode="text"
@@ -990,167 +974,70 @@ export default function App() {
             autoComplete="off"
             spellCheck={false}
           />
-          <button
-            className="mt-3 w-full rounded-full bg-white/80 backdrop-blur px-6 py-3 shadow font-semibold active:scale-[0.98] transition disabled:opacity-60"
-            onClick={addMoment}
-            disabled={!momentText.trim()}
-          >
-            Save
-          </button>
         </BlurModal>
 
-        {/* Photo preview */}
+        {/* Photo Preview */}
         {preview && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm">
-            <div className="absolute inset-0" onClick={closePreview} />
-            <div className="relative h-full w-full flex flex-col items-center justify-center px-5">
-              <div className="absolute top-[calc(env(safe-area-inset-top)+12px)] right-5">
-                <button
-                  className="rounded-full bg-white/80 backdrop-blur px-4 py-2 shadow font-semibold active:scale-[0.98] transition"
-                  onClick={closePreview}
-                >
-                  Close
-                </button>
+          <div className="fixed inset-0 z-50 bg-black animate-[fadeIn_0.2s_ease-out]">
+            <div className="relative h-full w-full flex flex-col">
+              <div className="flex items-center justify-between px-5 pt-[calc(env(safe-area-inset-top)+12px)] pb-4">
+                <IosButton fullWidth={false} onClick={closePreview} className="bg-transparent shadow-none">Done</IosButton>
+                {!memoryMode && (
+                  <IosButton fullWidth={false} variant="destructive" onClick={() => deletePhoto(preview.id)} className="bg-transparent shadow-none">Delete</IosButton>
+                )}
               </div>
 
-              <div className="max-w-md w-full">
-                <div className="mb-3 text-center text-white/90 text-sm">
-                  {formatTS(Number(preview.id.split("_")[0]) || Date.now())}
-                </div>
+              <div className="flex-1 flex items-center justify-center px-5">
                 <img
                   src={preview.blobUrl}
-                  className="w-full max-h-[70vh] object-contain rounded-[24px] shadow-2xl"
+                  className="w-full max-h-full object-contain"
                   alt=""
                 />
+              </div>
 
-                {/* Note (editable only in memories mode OR during trip) */}
-                <div className="mt-3 rounded-[24px] bg-white/15 backdrop-blur p-3">
-                  <div className="text-white/80 text-xs mb-1">Description</div>
+              <div className="px-5 pb-[calc(env(safe-area-inset-bottom)+100px)] pt-4">
+                <div className="text-white/60 text-[13px] mb-3 text-center">
+                  {formatTS(Number(preview.id.split("_")[0]) || Date.now())}
+                </div>
+                <div className="bg-zinc-900/50 backdrop-blur-xl rounded-2xl p-4">
+                  <div className="text-white/60 text-[13px] mb-2">Description</div>
                   <textarea
                     value={state.photoNotes[preview.id] || ""}
                     onChange={(e) => setPhotoNote(preview.id, e.target.value)}
-                    className="w-full rounded-[18px] bg-white/80 text-zinc-900 px-3 py-2 outline-none text-sm"
-                    rows={2}
-                    placeholder="Add a short description"
-                    disabled={false}
+                    className="w-full rounded-xl bg-zinc-800/50 text-white px-3 py-3 outline-none text-[15px] placeholder:text-white/40"
+                    rows={3}
+                    placeholder="Add a description"
                   />
                 </div>
-
-                {/* Delete only if not memoryMode (spec allows delete in Gallery; after checkout it's read-only, so hide) */}
-                {!memoryMode && (
-                  <button
-                    className="mt-4 w-full rounded-full bg-rose-500/90 text-white px-6 py-3 shadow font-semibold active:scale-[0.98] transition"
-                    onClick={() => deletePhoto(preview.id)}
-                  >
-                    Delete
-                  </button>
-                )}
               </div>
             </div>
           </div>
         )}
 
-        {toast && <Toast text={toast} />}
+        {toast && <Toast text={toast.text} offset={toast.offset} />}
       </div>
-    </div>
-  );
-}
 
-function StatusIcons() {
-  return (
-    <div className="flex items-center gap-2">
-      <svg
-        width="18"
-        height="12"
-        viewBox="0 0 18 12"
-        fill="none"
-        aria-hidden="true"
-      >
-        <rect
-          x="1"
-          y="7"
-          width="2"
-          height="4"
-          rx="1"
-          fill="currentColor"
-          opacity="0.6"
-        />
-        <rect
-          x="5"
-          y="5"
-          width="2"
-          height="6"
-          rx="1"
-          fill="currentColor"
-          opacity="0.7"
-        />
-        <rect
-          x="9"
-          y="3"
-          width="2"
-          height="8"
-          rx="1"
-          fill="currentColor"
-          opacity="0.85"
-        />
-        <rect x="13" y="1" width="2" height="10" rx="1" fill="currentColor" />
-      </svg>
-      <svg
-        width="18"
-        height="12"
-        viewBox="0 0 20 14"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path
-          d="M2 5.5C4.5 2.5 6.9 1 10 1s5.5 1.5 8 4.5"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          opacity="0.6"
-        />
-        <path
-          d="M4.5 8C6.2 6 7.8 5 10 5s3.8 1 5.5 3"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          opacity="0.85"
-        />
-        <path
-          d="M10 12.5h0"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
-      </svg>
-      <svg
-        width="26"
-        height="12"
-        viewBox="0 0 26 12"
-        fill="none"
-        aria-hidden="true"
-      >
-        <rect
-          x="1"
-          y="2"
-          width="20"
-          height="8"
-          rx="4"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          opacity="0.8"
-        />
-        <rect
-          x="22.5"
-          y="4"
-          width="2.5"
-          height="4"
-          rx="2"
-          fill="currentColor"
-          opacity="0.8"
-        />
-        <rect x="3" y="4" width="14" height="4" rx="2" fill="currentColor" />
-      </svg>
+      <style>{`
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes scaleIn {
+          from { opacity: 0; transform: scale(1.15); }
+          to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes slideUp {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          20% { transform: translateX(-8px); }
+          40% { transform: translateX(8px); }
+          60% { transform: translateX(-6px); }
+          80% { transform: translateX(6px); }
+        }
+      `}</style>
     </div>
   );
 }
@@ -1172,7 +1059,6 @@ function HomeScreen({
   onGoMemories: () => void;
   onGoSettings: () => void;
 }) {
-  // iOS-like widget + icon grid + search pill
   const icons: Array<{
     key: UnlockKey | "settings";
     label: string;
@@ -1189,16 +1075,12 @@ function HomeScreen({
 
   return (
     <div className="px-5">
-      {/* Widget */}
       <div className="mt-4 rounded-[28px] overflow-hidden shadow-2xl bg-white/35 backdrop-blur">
         <div className="relative">
           <img src={ASSETS.widget} alt="" />
-          <div className="absolute" />
-          <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between"></div>
         </div>
       </div>
 
-      {/* Icon grid */}
       <div className="mt-6 grid grid-cols-4 gap-x-4 gap-y-6">
         {icons.map((it) => {
           if (it.isSettings) {
@@ -1224,9 +1106,7 @@ function HomeScreen({
             );
           }
           const key = it.key as UnlockKey;
-          const locked =
-            !state.unlocked[key] ||
-            (memoryMode && key !== "memories" && key !== "export");
+          const locked = !state.unlocked[key] || (memoryMode && key !== "memories" && key !== "export");
           const disabled = memoryMode && key !== "memories" && key !== "export";
           return (
             <button
@@ -1256,23 +1136,13 @@ function HomeScreen({
           );
         })}
       </div>
-
-      {/* Search pill removed */}
-
-      {/* Add moment button removed per user request */}
     </div>
   );
 }
 
 function LockGlyph() {
   return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
         d="M7.5 11V8.8A4.5 4.5 0 0 1 12 4.3a4.5 4.5 0 0 1 4.5 4.5V11"
         stroke="white"
@@ -1308,13 +1178,8 @@ function GalleryScreen({
 }) {
   return (
     <div className="px-5">
-      <div className="mt-4 flex items-center justify-between">
-        <button
-          className="rounded-full bg-white/70 backdrop-blur px-4 py-2 shadow font-semibold active:scale-[0.98] transition"
-          onClick={onBack}
-        >
-          Back
-        </button>
+        <div className="mt-4 flex items-center justify-between">
+        <div className="w-[64px]" />
         <div className="font-semibold text-zinc-900/90">Gallery</div>
         <div className="w-[64px]" />
       </div>
@@ -1325,7 +1190,7 @@ function GalleryScreen({
         </div>
       )}
 
-      <div className="mt-5 grid grid-cols-2 gap-4">
+      <div className="mt-5 grid grid-cols-2 gap-4 pb-32">
         {photos.map((p) => {
           const url = URL.createObjectURL(p.blob);
           return (
@@ -1363,25 +1228,20 @@ function CheckOutScreen({
 }) {
   return (
     <div className="px-5">
-      <div className="mt-4 flex items-center justify-between">
-        <button
-          className="rounded-full bg-white/70 backdrop-blur px-4 py-2 shadow font-semibold active:scale-[0.98] transition"
-          onClick={onBack}
-        >
-          Back
-        </button>
+        <div className="mt-4 flex items-center justify-between">
+        <div className="w-[64px]" />
         <div className="font-semibold text-zinc-900/90">Check-out</div>
         <div className="w-[64px]" />
       </div>
 
       <div className="mt-10">
-        <button
-          className="w-full rounded-[28px] bg-white/80 backdrop-blur shadow-2xl px-6 py-6 text-lg font-semibold active:scale-[0.99] transition disabled:opacity-60"
+        <IosButton
           onClick={onCheckOut}
           disabled={!canCheckOut}
+          className="text-lg"
         >
           CHECK OUT
-        </button>
+        </IosButton>
         {!canCheckOut && (
           <div className="mt-3 text-center text-xs text-zinc-800/70">
             Check-in required
@@ -1409,13 +1269,8 @@ function MemoriesScreen({
 }) {
   return (
     <div className="px-5">
-      <div className="mt-4 flex items-center justify-between">
-        <button
-          className="rounded-full bg-white/70 backdrop-blur px-4 py-2 shadow font-semibold active:scale-[0.98] transition"
-          onClick={onBack}
-        >
-          Back
-        </button>
+        <div className="mt-4 flex items-center justify-between">
+        <div className="w-[64px]" />
         <div className="font-semibold text-zinc-900/90">Memories</div>
         <div className="w-[64px]" />
       </div>
@@ -1426,7 +1281,7 @@ function MemoriesScreen({
         </div>
       )}
 
-      <div className="mt-5 space-y-4 pb-10">
+      <div className="mt-5 space-y-4 pb-32">
         {events.map((e, idx) => (
           <TimelineCard
             key={`${e.type}_${e.at}_${idx}`}
@@ -1485,14 +1340,9 @@ function TimelineCard({
 
       {e.type === "photo" && e.photoId && (
         <div className="mt-3">
-          <button
-            className="w-full rounded-[24px] bg-white/55 overflow-hidden shadow active:scale-[0.99] transition"
-            onClick={() => onOpenPhoto(e.photoId!)}
-          >
-            <div className="px-4 py-4 text-center text-sm font-semibold text-zinc-900/80">
-              Open photo
-            </div>
-          </button>
+          <IosButton onClick={() => onOpenPhoto(e.photoId!)} className="rounded-[24px] bg-white/55 overflow-hidden shadow active:scale-[0.99] transition"> 
+            <div className="px-4 py-4 text-center text-sm font-semibold text-zinc-900/80">Open photo</div>
+          </IosButton>
           <div className="mt-3">
             <div className="text-xs text-zinc-700/80 mb-1">Description</div>
             <input
@@ -1539,11 +1389,8 @@ function Dock({
         <div className="flex items-center justify-center">
           <div className="flex items-center gap-4">
             {items.map((it) => {
-              const locked =
-                !unlocked[it.key] ||
-                (memoryMode && it.key !== "memories" && it.key !== "export");
-              const disabled =
-                memoryMode && it.key !== "memories" && it.key !== "export";
+              const locked = !unlocked[it.key] || (memoryMode && it.key !== "memories" && it.key !== "export");
+              const disabled = memoryMode && it.key !== "memories" && it.key !== "export";
               return (
                 <button
                   key={it.key}
