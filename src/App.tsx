@@ -858,7 +858,7 @@ export default function App() {
         {/* Reset Password Modal */}
         <BlurModal
           open={resetOpen}
-          title="Reset App"
+          title="Only for developer"
           onClose={() => setResetOpen(false)}
           variant="alert"
           buttons={[

@@ -14,7 +14,7 @@ export type BlurModalButton = {
 export default function BlurModal({
   open,
   title,
-  children,
+  children = null,
   onClose,
   disableOutsideClose,
   variant = "center",
@@ -24,7 +24,7 @@ export default function BlurModal({
 }: {
   open: boolean;
   title?: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   onClose: () => void;
   disableOutsideClose?: boolean;
   variant?: Variant;
