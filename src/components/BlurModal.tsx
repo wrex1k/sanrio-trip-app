@@ -21,6 +21,7 @@ export default function BlurModal({
   buttons,
   ensureCancel = true,
   cancelLabel = "Cancel",
+  shake = false,
 }: {
   open: boolean;
   title?: string;
@@ -33,6 +34,8 @@ export default function BlurModal({
   ensureCancel?: boolean;
   /** Label used for the auto-added cancel button. */
   cancelLabel?: string;
+  /** If true, apply a shake animation to the modal container. */
+  shake?: boolean;
 }) {
   if (!open) return null;
 
@@ -57,8 +60,7 @@ export default function BlurModal({
     : "items-center justify-center";
 
   // iOS-ish dark “vibrancy” panel
-  const surface =
-    "bg-zinc-600/55 backdrop-blur-[26px] backdrop-saturate-150";
+  const surface = "bg-zinc-600/55 backdrop-blur-[26px] backdrop-saturate-150";
   const sep = "bg-white/12";
 
   // iOS row sizing
@@ -71,7 +73,8 @@ export default function BlurModal({
 
   const actionTextStyle = (role?: Role) => {
     const r = role ?? "default";
-    if (r === "destructive") return { color: IOS_RED, fontWeight: 600 as const };
+    if (r === "destructive")
+      return { color: IOS_RED, fontWeight: 600 as const };
     if (r === "cancel") return { color: IOS_BLUE, fontWeight: 600 as const };
     // iOS default action is blue (regular weight)
     return { color: IOS_BLUE, fontWeight: 400 as const };
@@ -99,29 +102,31 @@ export default function BlurModal({
 
   const cancelButtons = useMemo(
     () => normalizedButtons.filter((b) => (b.role ?? "default") === "cancel"),
-    [normalizedButtons]
+    [normalizedButtons],
   );
   const nonCancelButtons = useMemo(
     () => normalizedButtons.filter((b) => (b.role ?? "default") !== "cancel"),
-    [normalizedButtons]
+    [normalizedButtons],
   );
 
   const innerClass = useMemo(() => {
+    let base = "";
     if (isAlert) {
-      return [
+      base = [
         "relative w-full max-w-[270px] overflow-hidden rounded-[14px]",
         "shadow-[0_18px_45px_rgba(0,0,0,0.45)]",
         surface,
       ].join(" ");
+    } else if (isActionSheet) {
+      base = "relative w-full";
+    } else if (isForm) {
+      base = "relative w-full max-w-md rounded-[20px] overflow-hidden bg-white/85 backdrop-blur-xl shadow-2xl";
+    } else {
+      base = "relative w-full max-w-sm rounded-[28px] bg-white/75 backdrop-blur-xl shadow-2xl";
     }
-    if (isActionSheet) {
-      return "relative w-full";
-    }
-    if (isForm) {
-      return "relative w-full max-w-md rounded-[20px] overflow-hidden bg-white/85 backdrop-blur-xl shadow-2xl";
-    }
-    return "relative w-full max-w-sm rounded-[28px] bg-white/75 backdrop-blur-xl shadow-2xl";
-  }, [isAlert, isActionSheet, isForm, surface]);
+
+    return shake ? `${base} animate-[shake_0.45s_ease-in-out]` : base;
+  }, [isAlert, isActionSheet, isForm, surface, shake]);
 
   // --- ALERT ---
   const renderAlertButtons = () => {
@@ -394,9 +399,7 @@ export default function BlurModal({
                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25"
               style={{
                 color:
-                  (b.role ?? "default") === "destructive"
-                    ? IOS_RED
-                    : IOS_BLUE,
+                  (b.role ?? "default") === "destructive" ? IOS_RED : IOS_BLUE,
                 fontWeight: (b.role ?? "default") === "cancel" ? 600 : 500,
               }}
             >
@@ -423,15 +426,13 @@ export default function BlurModal({
       />
 
       <div className={innerClass} role="dialog" aria-modal="true">
-        {isActionSheet ? (
-          renderActionSheet()
-        ) : isAlert ? (
-          renderAlert()
-        ) : isForm ? (
-          renderForm()
-        ) : (
-          renderCenter()
-        )}
+        {isActionSheet
+          ? renderActionSheet()
+          : isAlert
+            ? renderAlert()
+            : isForm
+              ? renderForm()
+              : renderCenter()}
       </div>
     </div>
   );

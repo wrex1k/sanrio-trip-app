@@ -41,7 +41,7 @@ type PhotoRecord = {
 };
 
 const defaultState: AppState = {
-  introDone: false,
+  introDone: true,
   unlocked: {
     camera: false,
     gallery: false,
@@ -256,6 +256,62 @@ export default function App() {
   const tripActive = !!state.checkInAt && !state.checkOutAt;
   const memoryMode = !!state.checkOutAt;
 
+  // Disable native scrolling and zooming while the app runs.
+  useEffect(() => {
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevTouchAction = document.documentElement.style.touchAction;
+    const meta = document.querySelector('meta[name="viewport"]') as HTMLMetaElement | null;
+    const prevMeta = meta ? meta.getAttribute('content') : null;
+
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    // prevent default touch behaviors (pinch/scroll)
+    document.documentElement.style.touchAction = 'none';
+
+    if (meta) {
+      // append no-zoom directives if not present
+      const content = meta.getAttribute('content') || '';
+      if (!/user-scalable/.test(content) || !/maximum-scale/.test(content)) {
+        meta.setAttribute('content', (content + ', user-scalable=no, maximum-scale=1.0').replace(/^,\s*/, ''));
+      }
+    }
+
+    const onTouchMove = (e: TouchEvent) => {
+      // prevent pinch-zoom (more than one touch) and scrolling
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    };
+
+    const onGesture = (e: Event) => {
+      // iOS gesture events
+      e.preventDefault();
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      // prevent pinch-to-zoom via ctrl+wheel
+      if ((e as any).ctrlKey) e.preventDefault();
+    };
+
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    // gesture events exist on some browsers (iOS)
+    (window as any).addEventListener?.('gesturestart', onGesture);
+    (window as any).addEventListener?.('gesturechange', onGesture);
+    window.addEventListener('wheel', onWheel, { passive: false });
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow || '';
+      document.documentElement.style.overflow = prevHtmlOverflow || '';
+      document.documentElement.style.touchAction = prevTouchAction || '';
+      if (meta && prevMeta != null) meta.setAttribute('content', prevMeta);
+      window.removeEventListener('touchmove', onTouchMove);
+      (window as any).removeEventListener?.('gesturestart', onGesture);
+      (window as any).removeEventListener?.('gesturechange', onGesture);
+      window.removeEventListener('wheel', onWheel);
+    };
+  }, []);
+
   const showToast = (t: string | { text: string; duration?: number; offset?: number }) => {
     let text: string;
     let duration = 2000;
@@ -282,19 +338,7 @@ export default function App() {
     refreshPhotos();
   }, []);
 
-  const greetings = useMemo(
-    () => [
-      "Hello",
-      "Ahoj",
-      "Bonjour",
-      "Ciao",
-      "Hola",
-      "こんにちは",
-      "안녕하세요",
-    ],
-    [],
-  );
-  const [greetIdx, setGreetIdx] = useState(0);
+  
   const [now, setNow] = useState<Date>(new Date());
   
   useEffect(() => {
@@ -302,24 +346,7 @@ export default function App() {
     return () => window.clearInterval(t);
   }, []);
   
-  useEffect(() => {
-    if (state.introDone) return;
-    const id = window.setInterval(
-      () => setGreetIdx((i) => (i + 1) % greetings.length),
-      2000,
-    );
-    return () => window.clearInterval(id);
-  }, [state.introDone, greetings.length]);
-
-  const startIntro = () => {
-    try {
-      const el: any = document.documentElement;
-      if (el.requestFullscreen) el.requestFullscreen();
-      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-    } catch (e) {}
-
-    setState((s) => ({ ...s, introDone: true }));
-  };
+  
 
   const openPasswordFor = (key: UnlockKey) => {
     setPwFor(key);
@@ -394,6 +421,12 @@ export default function App() {
         openExportConfirm();
         return;
       }
+    }
+
+    // Special case: Check-out should be locked until check-in; do not prompt for password.
+    if (key === "checkOut" && !state.checkInAt) {
+      showToast({ text: "Locked until check-in", duration: 3500, offset: 130 });
+      return;
     }
 
     const isUnlocked = state.unlocked[key];
@@ -761,17 +794,7 @@ export default function App() {
           </div>
         )}
 
-        {!state.introDone && (
-          <div className="fixed inset-0 z-40 flex flex-col items-center justify-center px-6">
-            <div className="absolute inset-0 bg-pink-200/50 backdrop-blur-sm" />
-            <div className="relative w-full max-w-sm text-center">
-              <div className="text-5xl font-semibold tracking-tight drop-shadow-sm">
-                {greetings[greetIdx]}
-              </div>
-              <IosButton onClick={startIntro}>Start</IosButton>
-            </div>
-          </div>
-        )}
+        {/* intro overlay removed */}
 
         <input
           ref={fileInputRef}
@@ -861,6 +884,7 @@ export default function App() {
           title="Only for developer"
           onClose={() => setResetOpen(false)}
           variant="alert"
+          shake={resetShake}
           buttons={[
             { label: "Cancel", role: "cancel", onPress: () => setResetOpen(false) },
             {
@@ -886,7 +910,7 @@ export default function App() {
             },
           ]}
         >
-          <div className={classNames("transition", resetShake && "animate-[shake_0.45s_ease-in-out]")}>
+          <div className={classNames("transition")}>
             <input
               value={resetPw}
               onChange={(e) => setResetPw(e.target.value)}
@@ -913,12 +937,13 @@ export default function App() {
           title="Enter Password"
           onClose={() => setPwOpen(false)}
           variant="alert"
+          shake={shake}
           buttons={[
             { label: "Cancel", role: "cancel", onPress: () => setPwOpen(false) },
             { label: "OK", role: "default", onPress: () => handlePasswordOK() },
           ]}
         >
-          <div className={classNames("transition", shake && "animate-[shake_0.45s_ease-in-out]")}>
+          <div className={classNames("transition")}>
             <input
               value={pwValue}
               onChange={(e) => setPwValue(e.target.value)}
