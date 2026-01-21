@@ -1,6 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import IosButton from "./components/IosButton";
 import BlurModal from "./components/BlurModal";
+import MemoriesScreen from "./components/MemoriesScreen";
+import PhotoPreview from "./components/PhotoPreview";
+import GalleryScreen from "./components/GalleryScreen";
+import HomeScreen from "./components/HomeScreen";
+import Dock from "./components/Dock";
+import LockGlyph from "./components/LockGlyph";
+import Toast from "./components/Toast";
 import JSZip from "jszip";
 
 const RESET_PASS = "resetapp";
@@ -8,7 +16,6 @@ const CAMERA_PIN = "1234";
 const TEXT_PASS = ["mymelody", "mymelody"];
 
 const LS_KEY = "sanrio_trip_state_v2";
-
 type UnlockKey =
   | "camera"
   | "gallery"
@@ -45,7 +52,7 @@ const defaultState: AppState = {
   unlocked: {
     camera: false,
     gallery: false,
-    checkIn: true,
+    checkIn: false,
     checkOut: false,
     memories: false,
     export: false,
@@ -100,6 +107,8 @@ function loadState(): AppState {
     const parsed = JSON.parse(raw);
     return {
       ...defaultState,
+      // Always skip intro/welcome screen (force introDone = true)
+      introDone: true,
       ...parsed,
       unlocked: { ...defaultState.unlocked, ...(parsed.unlocked || {}) },
       tripEvents: Array.isArray(parsed.tripEvents) ? parsed.tripEvents : [],
@@ -182,20 +191,7 @@ function classNames(...xs: Array<string | false | undefined | null>) {
   return xs.filter(Boolean).join(" ");
 }
 
-
-
-function Toast({ text, offset = 90 }: { text: string; offset?: number }) {
-  return (
-    <div
-      className="fixed z-50 left-1/2 -translate-x-1/2 animate-[fadeIn_0.2s_ease-out]"
-      style={{ bottom: `calc(env(safe-area-inset-bottom) + ${offset}px)` }}
-    >
-      <div className="rounded-full bg-zinc-900/90 text-white text-sm px-4 py-2 shadow-lg backdrop-blur">
-        {text}
-      </div>
-    </div>
-  );
-}
+// Toast component extracted to src/components/Toast.tsx
 
 const ASSETS = {
   wallpaper: "/assets/wallpapers/wall.jpg",
@@ -222,7 +218,9 @@ export default function App() {
   const [resetStatus, setResetStatus] = useState<"idle" | "ok" | "bad">("idle");
   const [resetShake, setResetShake] = useState(false);
 
-  const [toast, setToast] = useState<{ text: string; offset?: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; offset?: number } | null>(
+    null,
+  );
   const toastTimer = useRef<number | null>(null);
 
   const [isMobile, setIsMobile] = useState<boolean>(() => isPhoneWidth());
@@ -261,19 +259,27 @@ export default function App() {
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     const prevTouchAction = document.documentElement.style.touchAction;
-    const meta = document.querySelector('meta[name="viewport"]') as HTMLMetaElement | null;
-    const prevMeta = meta ? meta.getAttribute('content') : null;
+    const meta = document.querySelector(
+      'meta[name="viewport"]',
+    ) as HTMLMetaElement | null;
+    const prevMeta = meta ? meta.getAttribute("content") : null;
 
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
     // prevent default touch behaviors (pinch/scroll)
-    document.documentElement.style.touchAction = 'none';
+    document.documentElement.style.touchAction = "none";
 
     if (meta) {
       // append no-zoom directives if not present
-      const content = meta.getAttribute('content') || '';
+      const content = meta.getAttribute("content") || "";
       if (!/user-scalable/.test(content) || !/maximum-scale/.test(content)) {
-        meta.setAttribute('content', (content + ', user-scalable=no, maximum-scale=1.0').replace(/^,\s*/, ''));
+        meta.setAttribute(
+          "content",
+          (content + ", user-scalable=no, maximum-scale=1.0").replace(
+            /^,\s*/,
+            "",
+          ),
+        );
       }
     }
 
@@ -294,25 +300,40 @@ export default function App() {
       if ((e as any).ctrlKey) e.preventDefault();
     };
 
-    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
     // gesture events exist on some browsers (iOS)
-    (window as any).addEventListener?.('gesturestart', onGesture);
-    (window as any).addEventListener?.('gesturechange', onGesture);
-    window.addEventListener('wheel', onWheel, { passive: false });
+    (window as any).addEventListener?.("gesturestart", onGesture);
+    (window as any).addEventListener?.("gesturechange", onGesture);
+    window.addEventListener("wheel", onWheel, { passive: false });
 
     return () => {
-      document.body.style.overflow = prevBodyOverflow || '';
-      document.documentElement.style.overflow = prevHtmlOverflow || '';
-      document.documentElement.style.touchAction = prevTouchAction || '';
-      if (meta && prevMeta != null) meta.setAttribute('content', prevMeta);
-      window.removeEventListener('touchmove', onTouchMove);
-      (window as any).removeEventListener?.('gesturestart', onGesture);
-      (window as any).removeEventListener?.('gesturechange', onGesture);
-      window.removeEventListener('wheel', onWheel);
+      document.body.style.overflow = prevBodyOverflow || "";
+      document.documentElement.style.overflow = prevHtmlOverflow || "";
+      document.documentElement.style.touchAction = prevTouchAction || "";
+      if (meta && prevMeta != null) meta.setAttribute("content", prevMeta);
+      window.removeEventListener("touchmove", onTouchMove);
+      (window as any).removeEventListener?.("gesturestart", onGesture);
+      (window as any).removeEventListener?.("gesturechange", onGesture);
+      window.removeEventListener("wheel", onWheel);
     };
   }, []);
 
-  const showToast = (t: string | { text: string; duration?: number; offset?: number }) => {
+  // Allow scrolling when on the memories screen (enable vertical pan/scroll)
+  useEffect(() => {
+    if (screen === "memories") {
+      document.body.style.overflow = "auto";
+      document.documentElement.style.overflow = "auto";
+      document.documentElement.style.touchAction = "pan-y";
+    } else {
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+      document.documentElement.style.touchAction = "none";
+    }
+  }, [screen]);
+
+  const showToast = (
+    t: string | { text: string; duration?: number; offset?: number },
+  ) => {
     let text: string;
     let duration = 2000;
     let offset = 90; // px
@@ -326,7 +347,10 @@ export default function App() {
 
     setToast({ text, offset });
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), duration) as unknown as number;
+    toastTimer.current = window.setTimeout(
+      () => setToast(null),
+      duration,
+    ) as unknown as number;
   };
 
   const refreshPhotos = async () => {
@@ -338,15 +362,12 @@ export default function App() {
     refreshPhotos();
   }, []);
 
-  
   const [now, setNow] = useState<Date>(new Date());
-  
+
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(t);
   }, []);
-  
-  
 
   const openPasswordFor = (key: UnlockKey) => {
     setPwFor(key);
@@ -387,6 +408,10 @@ export default function App() {
       unlock("gallery");
     } else if (pwFor === "checkIn") {
       unlock("checkIn");
+      // immediately perform check-in after successful password
+      try {
+        doCheckIn();
+      } catch {}
     } else if (pwFor === "checkOut") {
       unlock("checkOut");
     } else if (pwFor === "memories") {
@@ -405,14 +430,22 @@ export default function App() {
   const tapIcon = (key: UnlockKey) => {
     if (memoryMode && key !== "memories" && key !== "export") return;
 
+    // If check-in or check-out already performed, make those buttons inert
+    if ((key === "checkIn" && state.checkInAt) || (key === "checkOut" && state.checkOutAt)) {
+      return;
+    }
+
     // memories and export should not prompt for password — they remain locked
     // until check-out happens. If user hasn't checked out yet, ignore tap.
     if (key === "memories" || key === "export") {
       if (!state.checkOutAt) {
-        showToast({ text: "Locked until check-out", duration: 3500, offset: 130 });
+        showToast({
+          text: "Locked until check-out",
+          duration: 3500,
+          offset: 130,
+        });
         return;
       }
-      // if check-out already happened, proceed (they are unlocked by doCheckOut)
       if (key === "memories") {
         setScreen("memories");
         return;
@@ -423,9 +456,13 @@ export default function App() {
       }
     }
 
-    // Special case: Check-out should be locked until check-in; do not prompt for password.
     if (key === "checkOut" && !state.checkInAt) {
       showToast({ text: "Locked until check-in", duration: 3500, offset: 130 });
+      return;
+    }
+
+    if (key === "gallery" && !state.unlocked.gallery) {
+      showToast({ text: "Unlock camera first", duration: 3000, offset: 130 });
       return;
     }
 
@@ -445,11 +482,8 @@ export default function App() {
       return;
     }
     if (key === "checkIn") {
-      setConfirm({
-        title: "Confirm action",
-        text: "Save check-in now?",
-        onConfirm: () => doCheckIn(),
-      });
+      // require password for check-in ("my melody")
+      openPasswordFor("checkIn");
       return;
     }
     if (key === "checkOut") {
@@ -476,7 +510,8 @@ export default function App() {
     setState((s) => ({
       ...s,
       checkInAt: at,
-      unlocked: { ...s.unlocked, checkOut: true },
+      // lock check-in after performing it, enable check-out
+      unlocked: { ...s.unlocked, checkIn: false, checkOut: true },
       tripEvents: [...s.tripEvents, { type: "checkin", at }],
     }));
     showToast("Check-in saved");
@@ -487,27 +522,17 @@ export default function App() {
     setState((s) => ({
       ...s,
       checkOutAt: at,
-      unlocked: { ...s.unlocked, memories: true, export: true, checkOut: true },
-      tripEvents: [
-        ...s.tripEvents,
-        { type: "checkout", at, note: "End of trip" },
-      ],
+      unlocked: {
+        ...s.unlocked,
+        memories: true,
+        export: true,
+        checkIn: false,
+        checkOut: false,
+      },
+      tripEvents: [...s.tripEvents, { type: "checkout", at }],
     }));
     showToast("Check-out saved");
     window.setTimeout(() => setScreen("memories"), 350);
-  };
-
-  const addMoment = () => {
-    const note = momentText.trim();
-    if (!note) return;
-    const at = Date.now();
-    setMomentOpen(false);
-    setMomentText("");
-    setState((s) => ({
-      ...s,
-      tripEvents: [...s.tripEvents, { type: "arrival", at, note }],
-    }));
-    showToast("Moment saved");
   };
 
   const onCaptureFile = async (file: File | null) => {
@@ -515,13 +540,14 @@ export default function App() {
     const at = Date.now();
     const id = `${at}_${Math.random().toString(16).slice(2)}`;
     const blob = file.slice(0, file.size, file.type || "image/jpeg");
-
-    await idbPutPhoto({ id, at, blob });
+    const rec = { id, at, blob } as PhotoRecord;
+    await idbPutPhoto(rec);
     setState((s) => ({
       ...s,
       tripEvents: [...s.tripEvents, { type: "photo", at, photoId: id }],
     }));
-    await refreshPhotos();
+    // Update in-memory photos immediately so Gallery reflects the new image
+    setPhotos((p) => [rec, ...p]);
     showToast("Saved");
   };
 
@@ -545,7 +571,8 @@ export default function App() {
         (e) => !(e.type === "photo" && e.photoId === id),
       ),
     }));
-    await refreshPhotos();
+    // Remove from in-memory list so Gallery updates without reloading DB
+    setPhotos((p) => p.filter((x) => x.id !== id));
     showToast("Deleted");
     closePreview();
   };
@@ -560,7 +587,7 @@ export default function App() {
   const openExportConfirm = () => {
     setConfirm({
       title: "Download photos",
-      text: "Download all photos from the trip?",
+      text: "Download all photos from the birthday trip?",
       onConfirm: () => {
         setConfirm(null);
         exportZip();
@@ -613,7 +640,6 @@ export default function App() {
       events.push({
         type: "checkout",
         at: state.checkOutAt,
-        note: "End of trip",
       });
     }
 
@@ -644,10 +670,20 @@ export default function App() {
     // Apply wallpaper to root element only to avoid double layering
     document.documentElement.style.backgroundImage = url;
     document.documentElement.style.backgroundSize = "cover";
-    document.documentElement.style.backgroundPosition = "center center";
+    // pull the wallpaper a bit higher so iPhone top safe-area doesn't show a white strip
+    document.documentElement.style.backgroundPosition = "center top";
     document.documentElement.style.backgroundRepeat = "no-repeat";
     document.documentElement.style.backgroundColor = "#fdf2f8";
     document.documentElement.style.minHeight = "100dvh";
+    // expose a single CSS variable so a fixed safe-area overlay can match
+    // the exact same background (image + color/gradient) used by the root.
+    // This var is consumed by `src/styles.css` for the fixed overlay.
+    try {
+      document.documentElement.style.setProperty(
+        "--app-bg",
+        `${url} center top / cover no-repeat, #fdf2f8`,
+      );
+    } catch (e) {}
 
     // Clear body background so only a single background is visible and the wallpaper fits fullscreen
     document.body.style.backgroundImage = "";
@@ -661,17 +697,27 @@ export default function App() {
     return () => {
       document.body.style.backgroundImage = prevBody.backgroundImage || "";
       document.body.style.backgroundSize = prevBody.backgroundSize || "";
-      document.body.style.backgroundPosition = prevBody.backgroundPosition || "";
+      document.body.style.backgroundPosition =
+        prevBody.backgroundPosition || "";
       document.body.style.backgroundRepeat = prevBody.backgroundRepeat || "";
-      document.body.style.backgroundAttachment = prevBody.backgroundAttachment || "";
+      document.body.style.backgroundAttachment =
+        prevBody.backgroundAttachment || "";
       document.body.style.minHeight = prevBody.minHeight || "";
       document.body.style.backgroundColor = prevBody.backgroundColor || "";
-      document.documentElement.style.backgroundImage = prevHtml.backgroundImage || "";
-      document.documentElement.style.backgroundSize = prevHtml.backgroundSize || "";
-      document.documentElement.style.backgroundPosition = prevHtml.backgroundPosition || "";
-      document.documentElement.style.backgroundRepeat = prevHtml.backgroundRepeat || "";
-      document.documentElement.style.backgroundColor = prevHtml.backgroundColor || "";
+      document.documentElement.style.backgroundImage =
+        prevHtml.backgroundImage || "";
+      document.documentElement.style.backgroundSize =
+        prevHtml.backgroundSize || "";
+      document.documentElement.style.backgroundPosition =
+        prevHtml.backgroundPosition || "";
+      document.documentElement.style.backgroundRepeat =
+        prevHtml.backgroundRepeat || "";
+      document.documentElement.style.backgroundColor =
+        prevHtml.backgroundColor || "";
       document.documentElement.style.minHeight = prevHtml.minHeight || "";
+      try {
+        document.documentElement.style.removeProperty("--app-bg");
+      } catch (e) {}
     };
   }, []);
 
@@ -699,12 +745,25 @@ export default function App() {
     let tracking = false;
     const EDGE = 28;
 
+    // We'll allow the swipe to start either from the left edge OR when the
+    // user starts a clear horizontal move anywhere on the screen. This makes
+    // the gesture feel responsive even when started from the middle.
+    let maybeTrack = false;
     function onTouchStart(e: TouchEvent) {
-      if (confirm || pwOpen || settingsOpen || resetOpen || momentOpen || preview) return;
+      if (
+        confirm ||
+        pwOpen ||
+        settingsOpen ||
+        resetOpen ||
+        momentOpen ||
+        preview
+      )
+        return;
       const t = e.touches[0];
       startX = t.clientX;
       startY = t.clientY;
-      tracking = startX <= EDGE;
+      tracking = startX <= EDGE; // keep edge-start behaviour
+      maybeTrack = !tracking; // if not edge-start, we may start on move
       if (tracking) {
         setSwipeAnimating(false);
         setSwipeActive(true);
@@ -712,17 +771,35 @@ export default function App() {
     }
 
     function onTouchMove(e: TouchEvent) {
-      if (!tracking) return;
       const t = e.touches[0];
       const dx = Math.max(0, t.clientX - startX);
       const dy = Math.abs(t.clientY - startY);
-      // if vertical gesture dominates, cancel tracking
+
+      // If vertical gesture dominates, cancel tracking/maybeTrack
       if (dy > 30 && dy > dx * 0.6) {
         tracking = false;
+        maybeTrack = false;
         setSwipeActive(false);
         setSwipeDx(0);
         return;
       }
+
+      // If we weren't tracking but movement becomes horizontal-dominant,
+      // promote to tracking so the interactive swipe begins.
+      if (!tracking && maybeTrack) {
+        // require a small horizontal threshold to avoid accidental activation
+        if (dx > 8 && dx > dy * 1.2) {
+          tracking = true;
+          maybeTrack = false;
+          setSwipeAnimating(false);
+          setSwipeActive(true);
+        } else {
+          return; // not enough horizontal intent yet
+        }
+      }
+
+      if (!tracking) return;
+
       e.preventDefault();
       setSwipeDx(dx);
     }
@@ -780,7 +857,7 @@ export default function App() {
   })();
 
   return (
-    <div className="min-h-full w-full text-zinc-900">
+    <div className="app min-h-full w-full text-zinc-900">
       <div ref={contentRef} style={contentStyle} className="min-h-full w-full">
         {!isMobile && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
@@ -845,13 +922,16 @@ export default function App() {
           )}
         </div>
 
-        <Dock
-          memoryMode={memoryMode}
-          unlocked={state.unlocked}
-          onTap={(k) => tapIcon(k)}
-          active={screen}
-          onHome={() => setScreen("home")}
-        />
+        {createPortal(
+          <Dock
+            memoryMode={memoryMode}
+            unlocked={state.unlocked}
+            onTap={(k) => tapIcon(k)}
+            active={screen}
+            onHome={() => setScreen("home")}
+          />,
+          document.body,
+        )}
 
         {/* Settings Modal - iOS ActionSheet */}
         <BlurModal
@@ -860,7 +940,7 @@ export default function App() {
           variant="actionsheet"
           buttons={[
             {
-              label: "Reset app",
+              label: "Clear data",
               onPress: () => {
                 setResetPw("");
                 setResetStatus("idle");
@@ -886,13 +966,18 @@ export default function App() {
           variant="alert"
           shake={resetShake}
           buttons={[
-            { label: "Cancel", role: "cancel", onPress: () => setResetOpen(false) },
+            {
+              label: "Cancel",
+              role: "cancel",
+              onPress: () => setResetOpen(false),
+            },
             {
               label: "Reset",
               role: "destructive",
               onPress: async () => {
                 const v = normalizePass(resetPw);
-                const ok = v === normalizePass(RESET_PASS) || TEXT_PASS.includes(v);
+                const ok =
+                  v === normalizePass(RESET_PASS) || TEXT_PASS.includes(v);
                 if (!ok) {
                   setResetStatus("bad");
                   setResetShake(true);
@@ -923,23 +1008,31 @@ export default function App() {
               spellCheck={false}
             />
             {resetStatus === "bad" && (
-              <div className="mt-2 text-[13px] text-red-500 text-center">Access Denied</div>
+              <div className="mt-2 text-[13px] text-red-500 text-center">
+                Access Denied
+              </div>
             )}
             {resetStatus === "ok" && (
-              <div className="mt-2 text-[13px] text-green-600 text-center">Reset Complete</div>
+              <div className="mt-2 text-[13px] text-green-600 text-center">
+                Reset Complete
+              </div>
             )}
           </div>
         </BlurModal>
 
-        {/* Password Modal */}
+        {/* Password Modal for camera/gallery/checkin/etc. */}
         <BlurModal
           open={pwOpen}
-          title="Enter Password"
+          title={pwFor ? `Unlock ${pwFor}` : "Enter password"}
           onClose={() => setPwOpen(false)}
           variant="alert"
           shake={shake}
           buttons={[
-            { label: "Cancel", role: "cancel", onPress: () => setPwOpen(false) },
+            {
+              label: "Cancel",
+              role: "cancel",
+              onPress: () => setPwOpen(false),
+            },
             { label: "OK", role: "default", onPress: () => handlePasswordOK() },
           ]}
         >
@@ -949,95 +1042,53 @@ export default function App() {
               onChange={(e) => setPwValue(e.target.value)}
               className="w-full rounded-xl px-4 py-3 bg-zinc-100 text-base outline-none focus:bg-zinc-200/50 transition"
               placeholder="Password"
-              type="text"
+              type={
+                pwFor === "checkIn" || pwFor === "camera" ? "text" : "password"
+              }
               inputMode="text"
               autoCapitalize="none"
               autoComplete="off"
               spellCheck={false}
             />
             {pwStatus === "bad" && (
-              <div className="mt-2 text-[13px] text-red-500 text-center">Access Denied</div>
-            )}
-            {pwStatus === "ok" && (
-              <div className="mt-2 text-[13px] text-green-600 text-center">Access Granted</div>
+              <div className="mt-2 text-[13px] text-red-500 text-center">
+                Access Denied
+              </div>
             )}
           </div>
         </BlurModal>
 
-        {/* Confirm Modal */}
+        {/* Photo Preview */}
+        {preview && (
+          <PhotoPreview
+            preview={preview}
+            memoryMode={memoryMode}
+            closePreview={closePreview}
+            deletePhoto={deletePhoto}
+            photoNote={state.photoNotes[preview.id] || ""}
+            onChangeNote={setPhotoNote}
+            formatTS={formatTS}
+          />
+        )}
+
         <BlurModal
           open={!!confirm}
           title={confirm?.title || ""}
           onClose={() => setConfirm(null)}
           variant="alert"
           buttons={[
-            { label: "Confirm", role: "default", onPress: () => { confirm?.onConfirm(); setConfirm(null); } }
+            {
+              label: "Confirm",
+              role: "default",
+              onPress: () => {
+                confirm?.onConfirm();
+                setConfirm(null);
+              },
+            },
           ]}
         >
           {confirm?.text}
         </BlurModal>
-
-        {/* Add Moment Modal */}
-        <BlurModal
-          open={momentOpen}
-          title="Add Moment"
-          onClose={() => setMomentOpen(false)}
-          variant="form"
-          buttons={[
-            { label: "Cancel", role: "cancel", onPress: () => setMomentOpen(false) },
-            { label: "Save", role: "default", onPress: () => { addMoment(); } , disabled: !momentText.trim() },
-          ]}
-        >
-          <input
-            value={momentText}
-            onChange={(e) => setMomentText(e.target.value)}
-            className="w-full rounded-xl px-4 py-3 bg-zinc-100 text-base outline-none focus:bg-zinc-200/50 transition"
-            placeholder="Write a short note"
-            type="text"
-            inputMode="text"
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </BlurModal>
-
-        {/* Photo Preview */}
-        {preview && (
-          <div className="fixed inset-0 z-50 bg-black animate-[fadeIn_0.2s_ease-out]">
-            <div className="relative h-full w-full flex flex-col">
-              <div className="flex items-center justify-between px-5 pt-[calc(env(safe-area-inset-top)+12px)] pb-4">
-                <IosButton fullWidth={false} onClick={closePreview} className="bg-transparent shadow-none">Done</IosButton>
-                {!memoryMode && (
-                  <IosButton fullWidth={false} variant="destructive" onClick={() => deletePhoto(preview.id)} className="bg-transparent shadow-none">Delete</IosButton>
-                )}
-              </div>
-
-              <div className="flex-1 flex items-center justify-center px-5">
-                <img
-                  src={preview.blobUrl}
-                  className="w-full max-h-full object-contain"
-                  alt=""
-                />
-              </div>
-
-              <div className="px-5 pb-[calc(env(safe-area-inset-bottom)+100px)] pt-4">
-                <div className="text-white/60 text-[13px] mb-3 text-center">
-                  {formatTS(Number(preview.id.split("_")[0]) || Date.now())}
-                </div>
-                <div className="bg-zinc-900/50 backdrop-blur-xl rounded-2xl p-4">
-                  <div className="text-white/60 text-[13px] mb-2">Description</div>
-                  <textarea
-                    value={state.photoNotes[preview.id] || ""}
-                    onChange={(e) => setPhotoNote(preview.id, e.target.value)}
-                    className="w-full rounded-xl bg-zinc-800/50 text-white px-3 py-3 outline-none text-[15px] placeholder:text-white/40"
-                    rows={3}
-                    placeholder="Add a description"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
 
         {toast && <Toast text={toast.text} offset={toast.offset} />}
       </div>
@@ -1063,385 +1114,6 @@ export default function App() {
           80% { transform: translateX(6px); }
         }
       `}</style>
-    </div>
-  );
-}
-
-function HomeScreen({
-  state,
-  tripActive,
-  memoryMode,
-  onTapIcon,
-  onAddMoment,
-  onGoMemories,
-  onGoSettings,
-}: {
-  state: AppState;
-  tripActive: boolean;
-  memoryMode: boolean;
-  onTapIcon: (k: UnlockKey) => void;
-  onAddMoment: () => void;
-  onGoMemories: () => void;
-  onGoSettings: () => void;
-}) {
-  const icons: Array<{
-    key: UnlockKey | "settings";
-    label: string;
-    isSettings?: boolean;
-  }> = [
-    { key: "camera", label: "Camera" },
-    { key: "gallery", label: "Gallery" },
-    { key: "checkIn", label: "Check-in" },
-    { key: "checkOut", label: "Check-out" },
-    { key: "memories", label: "Memories" },
-    { key: "export", label: "Export" },
-    { key: "settings", label: "Settings", isSettings: true },
-  ];
-
-  return (
-    <div className="px-5">
-      <div className="mt-4 rounded-[28px] overflow-hidden shadow-2xl bg-white/35 backdrop-blur">
-        <div className="relative">
-          <img src={ASSETS.widget} alt="" />
-        </div>
-      </div>
-
-      <div className="mt-6 grid grid-cols-4 gap-x-4 gap-y-6">
-        {icons.map((it) => {
-          if (it.isSettings) {
-            return (
-              <button
-                key={it.key}
-                className="flex flex-col items-center gap-2 active:scale-[0.98] transition"
-                onClick={onGoSettings}
-              >
-                <div className="relative">
-                  <div className="w-[64px] h-[64px] rounded-[18px] shadow-2xl bg-white/45 backdrop-blur overflow-hidden">
-                    <img
-                      src={ASSETS.icons.settings}
-                      alt="Settings"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-                <div className="text-[12px] text-zinc-900/80 font-medium">
-                  {it.label}
-                </div>
-              </button>
-            );
-          }
-          const key = it.key as UnlockKey;
-          const locked = !state.unlocked[key] || (memoryMode && key !== "memories" && key !== "export");
-          const disabled = memoryMode && key !== "memories" && key !== "export";
-          return (
-            <button
-              key={String(it.key)}
-              className="flex flex-col items-center gap-2 active:scale-[0.98] transition"
-              onClick={() => onTapIcon(key)}
-              disabled={disabled}
-            >
-              <div className={classNames("relative", locked && "opacity-60")}>
-                <div className="w-[64px] h-[64px] rounded-[18px] shadow-2xl bg-white/45 backdrop-blur overflow-hidden">
-                  <img
-                    src={ASSETS.icons[key]}
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                {locked && (
-                  <div className="absolute inset-0 rounded-[18px] bg-black/20 flex items-center justify-center">
-                    <LockGlyph />
-                  </div>
-                )}
-              </div>
-              <div className="text-[12px] text-zinc-900/80 font-medium">
-                {it.label}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function LockGlyph() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M7.5 11V8.8A4.5 4.5 0 0 1 12 4.3a4.5 4.5 0 0 1 4.5 4.5V11"
-        stroke="white"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-      <path
-        d="M7 11h10a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V13a2 2 0 0 1 2-2z"
-        fill="white"
-        opacity="0.85"
-      />
-      <path
-        d="M12 14.5v3"
-        stroke="#000"
-        strokeOpacity="0.55"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function GalleryScreen({
-  photos,
-  onBack,
-  onOpenPhoto,
-  memoryMode,
-}: {
-  photos: PhotoRecord[];
-  onBack: () => void;
-  onOpenPhoto: (id: string) => void;
-  memoryMode: boolean;
-}) {
-  return (
-    <div className="px-5">
-        <div className="mt-4 flex items-center justify-between">
-        <div className="w-[64px]" />
-        <div className="font-semibold text-zinc-900/90">Gallery</div>
-        <div className="w-[64px]" />
-      </div>
-
-      {memoryMode && (
-        <div className="mt-3 text-center text-xs text-zinc-800/70">
-          Read-only mode
-        </div>
-      )}
-
-      <div className="mt-5 grid grid-cols-2 gap-4 pb-32">
-        {photos.map((p) => {
-          const url = URL.createObjectURL(p.blob);
-          return (
-            <button
-              key={p.id}
-              className="rounded-[22px] overflow-hidden shadow-2xl bg-white/50 backdrop-blur active:scale-[0.98] transition"
-              onClick={() => onOpenPhoto(p.id)}
-              onMouseLeave={() => URL.revokeObjectURL(url)}
-            >
-              <img src={url} alt="" className="w-full h-[150px] object-cover" />
-              <div className="px-3 py-2 text-left text-xs text-zinc-800/80">
-                {formatTS(p.at)}
-              </div>
-            </button>
-          );
-        })}
-        {photos.length === 0 && (
-          <div className="col-span-2 text-center text-sm text-zinc-800/70 mt-8">
-            No photos yet
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CheckOutScreen({
-  onBack,
-  canCheckOut,
-  onCheckOut,
-}: {
-  onBack: () => void;
-  canCheckOut: boolean;
-  onCheckOut: () => void;
-}) {
-  return (
-    <div className="px-5">
-        <div className="mt-4 flex items-center justify-between">
-        <div className="w-[64px]" />
-        <div className="font-semibold text-zinc-900/90">Check-out</div>
-        <div className="w-[64px]" />
-      </div>
-
-      <div className="mt-10">
-        <IosButton
-          onClick={onCheckOut}
-          disabled={!canCheckOut}
-          className="text-lg"
-        >
-          CHECK OUT
-        </IosButton>
-        {!canCheckOut && (
-          <div className="mt-3 text-center text-xs text-zinc-800/70">
-            Check-in required
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function MemoriesScreen({
-  events,
-  photoNotes,
-  onBack,
-  onOpenPhoto,
-  onEditPhotoNote,
-  memoryMode,
-}: {
-  events: TripEvent[];
-  photoNotes: Record<string, string>;
-  onBack: () => void;
-  onOpenPhoto: (id: string) => void;
-  onEditPhotoNote: (id: string, note: string) => void;
-  memoryMode: boolean;
-}) {
-  return (
-    <div className="px-5">
-        <div className="mt-4 flex items-center justify-between">
-        <div className="w-[64px]" />
-        <div className="font-semibold text-zinc-900/90">Memories</div>
-        <div className="w-[64px]" />
-      </div>
-
-      {memoryMode && (
-        <div className="mt-3 text-center text-xs text-zinc-800/70">
-          Memory mode
-        </div>
-      )}
-
-      <div className="mt-5 space-y-4 pb-32">
-        {events.map((e, idx) => (
-          <TimelineCard
-            key={`${e.type}_${e.at}_${idx}`}
-            e={e}
-            photoNote={e.photoId ? photoNotes[e.photoId] : undefined}
-            onOpenPhoto={onOpenPhoto}
-            onEditPhotoNote={onEditPhotoNote}
-          />
-        ))}
-        {events.length === 0 && (
-          <div className="text-center text-sm text-zinc-800/70 mt-10">
-            Nothing yet
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function TimelineCard({
-  e,
-  photoNote,
-  onOpenPhoto,
-  onEditPhotoNote,
-}: {
-  e: TripEvent;
-  photoNote?: string;
-  onOpenPhoto: (id: string) => void;
-  onEditPhotoNote: (id: string, note: string) => void;
-}) {
-  const title =
-    e.type === "checkin"
-      ? "Check-in"
-      : e.type === "checkout"
-        ? "Check-out"
-        : e.type === "arrival"
-          ? "Moment"
-          : "Photo";
-
-  return (
-    <div className="rounded-[28px] bg-white/60 backdrop-blur shadow-2xl p-4">
-      <div className="flex items-start justify-between">
-        <div className="font-semibold text-zinc-900/90">{title}</div>
-        <div className="text-xs text-zinc-700/80">{formatTS(e.at)}</div>
-      </div>
-
-      {e.type === "arrival" && (
-        <div className="mt-2 text-sm text-zinc-800/80">{e.note}</div>
-      )}
-
-      {e.type === "checkout" && (
-        <div className="mt-2 text-sm text-zinc-800/80">
-          {e.note || "End of trip"}
-        </div>
-      )}
-
-      {e.type === "photo" && e.photoId && (
-        <div className="mt-3">
-          <IosButton onClick={() => onOpenPhoto(e.photoId!)} className="rounded-[24px] bg-white/55 overflow-hidden shadow active:scale-[0.99] transition"> 
-            <div className="px-4 py-4 text-center text-sm font-semibold text-zinc-900/80">Open photo</div>
-          </IosButton>
-          <div className="mt-3">
-            <div className="text-xs text-zinc-700/80 mb-1">Description</div>
-            <input
-              value={photoNote || ""}
-              onChange={(ev) => onEditPhotoNote(e.photoId!, ev.target.value)}
-              className="w-full rounded-2xl px-4 py-3 bg-white/80 backdrop-blur shadow-inner outline-none text-sm"
-              placeholder="Add a short description"
-              type="text"
-              inputMode="text"
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Dock({
-  unlocked,
-  onTap,
-  active,
-  onHome,
-  memoryMode,
-}: {
-  unlocked: Record<UnlockKey, boolean>;
-  onTap: (k: UnlockKey) => void;
-  active: Screen;
-  onHome: () => void;
-  memoryMode: boolean;
-}) {
-  const items: Array<{ key: UnlockKey; label: string }> = [
-    { key: "camera", label: "Camera" },
-    { key: "gallery", label: "Gallery" },
-    { key: "memories", label: "Memories" },
-    { key: "export", label: "Export" },
-  ];
-
-  return (
-    <div className="fixed left-0 right-0 bottom-[calc(env(safe-area-inset-bottom)+14px)] z-30 px-5">
-      <div className="mx-auto max-w-md rounded-[30px] bg-black/40 backdrop-blur-2xl shadow-2xl px-4 py-3">
-        <div className="flex items-center justify-center">
-          <div className="flex items-center gap-4">
-            {items.map((it) => {
-              const locked = !unlocked[it.key] || (memoryMode && it.key !== "memories" && it.key !== "export");
-              const disabled = memoryMode && it.key !== "memories" && it.key !== "export";
-              return (
-                <button
-                  key={it.key}
-                  className={classNames(
-                    "relative w-16 h-16 rounded-[22px] overflow-hidden shadow bg-white/55 active:scale-[0.98] transition",
-                    locked && "opacity-60",
-                  )}
-                  onClick={() => onTap(it.key)}
-                  disabled={disabled}
-                >
-                  <img
-                    src={ASSETS.icons[it.key]}
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
-                  {locked && (
-                    <div className="absolute inset-0 bg-black/15 flex items-center justify-center">
-                      <LockGlyph />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

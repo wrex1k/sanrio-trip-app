@@ -75,7 +75,7 @@ export default function BlurModal({
     const r = role ?? "default";
     if (r === "destructive")
       return { color: IOS_RED, fontWeight: 600 as const };
-    if (r === "cancel") return { color: IOS_BLUE, fontWeight: 600 as const };
+    if (r === "cancel") return { color: IOS_RED, fontWeight: 600 as const };
     // iOS default action is blue (regular weight)
     return { color: IOS_BLUE, fontWeight: 400 as const };
   };
@@ -120,9 +120,11 @@ export default function BlurModal({
     } else if (isActionSheet) {
       base = "relative w-full";
     } else if (isForm) {
-      base = "relative w-full max-w-md rounded-[20px] overflow-hidden bg-white/85 backdrop-blur-xl shadow-2xl";
+      base =
+        "relative w-full max-w-md rounded-[20px] overflow-hidden bg-white/85 backdrop-blur-xl shadow-2xl";
     } else {
-      base = "relative w-full max-w-sm rounded-[28px] bg-white/75 backdrop-blur-xl shadow-2xl";
+      base =
+        "relative w-full max-w-sm rounded-[28px] bg-white/75 backdrop-blur-xl shadow-2xl";
     }
 
     return shake ? `${base} animate-[shake_0.45s_ease-in-out]` : base;
@@ -382,29 +384,25 @@ export default function BlurModal({
       {normalizedButtons.length ? (
         <div className="mt-4 space-y-2">
           {normalizedButtons.map((b, i) => (
-            <button
-              key={i}
-              disabled={b.disabled}
-              data-testid={b.testID}
-              onClick={() => {
-                b.onPress?.();
-                onClose();
-              }}
-              className="w-full rounded-[14px] px-4 py-[14px] text-[17px]
-                         bg-black/50 backdrop-blur-[20px] backdrop-saturate-150
-                         shadow-[0_10px_30px_rgba(0,0,0,0.35)]
-                         active:bg-white/20 active:scale-[0.985]
-                         transition-all duration-150 ease-out
-                         disabled:opacity-50 disabled:pointer-events-none
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25"
-              style={{
-                color:
-                  (b.role ?? "default") === "destructive" ? IOS_RED : IOS_BLUE,
-                fontWeight: (b.role ?? "default") === "cancel" ? 600 : 500,
-              }}
-            >
-              {b.label}
-            </button>
+            <React.Fragment key={i}>
+              <button
+                disabled={b.disabled}
+                data-testid={b.testID}
+                onClick={() => {
+                  b.onPress?.();
+                  onClose();
+                }}
+                className={[
+                  rowBtn,
+                  "rounded-[14px]",
+                  "shadow-[0_18px_45px_rgba(0,0,0,0.45)]",
+                  surface,
+                ].join(" ")}
+                style={actionTextStyle(b.role)}
+              >
+                {b.label}
+              </button>
+            </React.Fragment>
           ))}
         </div>
       ) : null}

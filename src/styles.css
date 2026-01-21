@@ -24,3 +24,54 @@ body {
   0% { transform: scale(0.98); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
 }
+
+/*
+  iOS standalone/web-clip safe-area overlay
+
+  Reason: In iOS standalone mode with scrolling disabled the top
+  safe-area under the status bar may not be painted by the UA. We
+  add a fixed, pointer-events:none overlay sized to
+  env(safe-area-inset-top) that explicitly paints the same
+  background as the app. The app exposes the runtime background via
+  the `--app-bg` CSS variable (set in `src/App.tsx`). This keeps the
+  visual match deterministic without relying on scrolling or 100vh
+  hacks.
+*/
+
+:root {
+  /* sensible fallback color if JS hasn't set the var yet */
+  --app-bg: #fdf2f8;
+}
+
+/* Ensure the root uses the shared background variable */
+html, body, #root {
+  background: var(--app-bg);
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center top;
+}
+
+/* App wrapper should account for safe areas (top + bottom) */
+.app {
+  padding-top: constant(safe-area-inset-top);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Fixed overlay that paints the top safe-area explicitly on iOS */
+.app::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: constant(safe-area-inset-top);
+  height: env(safe-area-inset-top);
+  background: var(--app-bg);
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: cover;
+  pointer-events: none;
+  z-index: 99999;
+}
