@@ -1,13 +1,14 @@
 import React from "react";
+import { createPortal } from "react-dom";
 
 export default function Toast({
   text,
-  offset = 90,
+  offset = 150,
 }: {
   text: string;
   offset?: number;
 }) {
-  return (
+  const node = (
     <div
       className="fixed z-50 left-1/2 -translate-x-1/2 animate-[fadeIn_0.2s_ease-out]"
       style={{ bottom: `calc(env(safe-area-inset-bottom) + ${offset}px)` }}
@@ -17,4 +18,9 @@ export default function Toast({
       </div>
     </div>
   );
+
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(node, document.body);
+  }
+  return node;
 }

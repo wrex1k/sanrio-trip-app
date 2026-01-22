@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import IosButton from "./components/IosButton";
 import BlurModal from "./components/BlurModal";
+import SettingsScreen from "./components/SettingsScreen";
 import MemoriesScreen from "./components/MemoriesScreen";
 import PhotoPreview from "./components/PhotoPreview";
 import GalleryScreen from "./components/GalleryScreen";
@@ -16,6 +17,7 @@ const CAMERA_PIN = "1234";
 const TEXT_PASS = ["mymelody", "mymelody"];
 
 const LS_KEY = "sanrio_trip_state_v2";
+
 type UnlockKey =
   | "camera"
   | "gallery"
@@ -336,7 +338,7 @@ export default function App() {
   ) => {
     let text: string;
     let duration = 2000;
-    let offset = 90; // px
+    let offset = 150; // px
     if (typeof t === "string") {
       text = t;
     } else {
@@ -431,7 +433,10 @@ export default function App() {
     if (memoryMode && key !== "memories" && key !== "export") return;
 
     // If check-in or check-out already performed, make those buttons inert
-    if ((key === "checkIn" && state.checkInAt) || (key === "checkOut" && state.checkOutAt)) {
+    if (
+      (key === "checkIn" && state.checkInAt) ||
+      (key === "checkOut" && state.checkOutAt)
+    ) {
       return;
     }
 
@@ -457,12 +462,12 @@ export default function App() {
     }
 
     if (key === "checkOut" && !state.checkInAt) {
-      showToast({ text: "Locked until check-in", duration: 3500, offset: 130 });
+      showToast({ text: "Locked until check-in", duration: 3500, offset: 150 });
       return;
     }
 
     if (key === "gallery" && !state.unlocked.gallery) {
-      showToast({ text: "Unlock camera first", duration: 3000, offset: 130 });
+      showToast({ text: "Unlock camera first", duration: 3000, offset: 150 });
       return;
     }
 
@@ -675,15 +680,6 @@ export default function App() {
     document.documentElement.style.backgroundRepeat = "no-repeat";
     document.documentElement.style.backgroundColor = "#fdf2f8";
     document.documentElement.style.minHeight = "100dvh";
-    // expose a single CSS variable so a fixed safe-area overlay can match
-    // the exact same background (image + color/gradient) used by the root.
-    // This var is consumed by `src/styles.css` for the fixed overlay.
-    try {
-      document.documentElement.style.setProperty(
-        "--app-bg",
-        `${url} center top / cover no-repeat, #fdf2f8`,
-      );
-    } catch (e) {}
 
     // Clear body background so only a single background is visible and the wallpaper fits fullscreen
     document.body.style.backgroundImage = "";
@@ -715,9 +711,6 @@ export default function App() {
       document.documentElement.style.backgroundColor =
         prevHtml.backgroundColor || "";
       document.documentElement.style.minHeight = prevHtml.minHeight || "";
-      try {
-        document.documentElement.style.removeProperty("--app-bg");
-      } catch (e) {}
     };
   }, []);
 
@@ -749,11 +742,19 @@ export default function App() {
     // user starts a clear horizontal move anywhere on the screen. This makes
     // the gesture feel responsive even when started from the middle.
     let maybeTrack = false;
+    // remember whether tracking started from the physical edge; only
+    // complete navigation when the gesture began from an edge. This
+    // allows interior drags (e.g., in menus) to show motion without
+    // triggering navigation on release.
+    let startedFromEdge = false;
+    // record gesture start time to allow velocity-based completion
+    let touchStartTime = 0;
     function onTouchStart(e: TouchEvent) {
       if (
         confirm ||
         pwOpen ||
-        settingsOpen ||
+        /* allow gestures while settings/menu is open so the UI can be
+           dragged visually; navigation will be suppressed on end */
         resetOpen ||
         momentOpen ||
         preview
@@ -762,7 +763,12 @@ export default function App() {
       const t = e.touches[0];
       startX = t.clientX;
       startY = t.clientY;
-      tracking = startX <= EDGE; // keep edge-start behaviour
+      // allow edge-start from left OR right edge so swipes in both
+      // directions are possible. If not an edge-start, fall back to
+      // maybeTrack which promotes on horizontal movement.
+      tracking = startX <= EDGE || startX >= window.innerWidth - EDGE;
+      startedFromEdge = tracking;
+      touchStartTime = performance.now();
       maybeTrack = !tracking; // if not edge-start, we may start on move
       if (tracking) {
         setSwipeAnimating(false);
@@ -772,11 +778,11 @@ export default function App() {
 
     function onTouchMove(e: TouchEvent) {
       const t = e.touches[0];
-      const dx = Math.max(0, t.clientX - startX);
+      const dx = t.clientX - startX; // allow negative (left) swipes
       const dy = Math.abs(t.clientY - startY);
 
       // If vertical gesture dominates, cancel tracking/maybeTrack
-      if (dy > 30 && dy > dx * 0.6) {
+      if (dy > 30 && dy > Math.abs(dx) * 0.6) {
         tracking = false;
         maybeTrack = false;
         setSwipeActive(false);
@@ -788,8 +794,10 @@ export default function App() {
       // promote to tracking so the interactive swipe begins.
       if (!tracking && maybeTrack) {
         // require a small horizontal threshold to avoid accidental activation
-        if (dx > 8 && dx > dy * 1.2) {
+        if (Math.abs(dx) > 8 && Math.abs(dx) > dy * 1.2) {
           tracking = true;
+          // promoted from a non-edge start, do not mark as edge-start
+          startedFromEdge = false;
           maybeTrack = false;
           setSwipeAnimating(false);
           setSwipeActive(true);
@@ -807,10 +815,24 @@ export default function App() {
     function onTouchEnd(e: TouchEvent) {
       if (!tracking) return;
       const t = e.changedTouches[0];
-      const dx = Math.max(0, t.clientX - startX);
+      const dx = t.clientX - startX;
       tracking = false;
-      const threshold = Math.min(window.innerWidth * 0.25, 140);
-      if (dx > threshold && screen !== "home") {
+      // reset startedFromEdge so subsequent gestures are independent
+      const W = window.innerWidth;
+      const threshold = Math.min(W * 0.25, 140);
+      const now = performance.now();
+      const dt = Math.max(8, now - touchStartTime); // ms
+      const velocity = (dx / dt) * 1000; // px/sec (signed)
+
+      // iOS-like heuristics: complete if distance exceeds ~18% of width
+      // OR a fast flick (velocity + minimal distance). Only complete
+      // when gesture started from edge and menu isn't open.
+      const completeRight =
+        startedFromEdge && (dx > W * 0.18 || (dx > W * 0.06 && velocity > 900));
+      const completeLeft =
+        startedFromEdge && (dx < -W * 0.18 || (dx < -W * 0.06 && velocity < -900));
+      // complete to the right: go back to Home (only if edge-start)
+      if (completeRight && screen !== "home") {
         // complete the transition
         setSwipeAnimating(true);
         setSwipeDx(window.innerWidth);
@@ -819,6 +841,16 @@ export default function App() {
           setSwipeActive(false);
           setSwipeDx(0);
           setScreen("home");
+        }, 220);
+        // complete to the left: if on Home, go to Gallery (intuitive)
+      } else if (completeLeft && screen === "home") {
+        setSwipeAnimating(true);
+        setSwipeDx(-window.innerWidth);
+        window.setTimeout(() => {
+          setSwipeAnimating(false);
+          setSwipeActive(false);
+          setSwipeDx(0);
+          setScreen("gallery");
         }, 220);
       } else {
         // cancel, animate back
@@ -850,14 +882,18 @@ export default function App() {
     return {
       transform: `translateX(${swipeDx}px) scale(${scale})`,
       transition: swipeAnimating ? "transform 200ms ease-out" : "none",
-      boxShadow: `-40px 0 60px rgba(2,6,23,${shadowOpacity})`,
-      borderRadius: progress > 0 ? 18 : 0,
-      overflow: "hidden",
+      /* Remove rect-like background during interactive swipe: avoid
+         box-shadow and border-radius so the root background remains
+         continuous and no visible rounded rect appears. Keep transform
+         only for the motion effect. */
+      boxShadow: "none",
+      borderRadius: 0,
+      overflow: "visible",
     } as React.CSSProperties;
   })();
 
   return (
-    <div className="app min-h-full w-full text-zinc-900">
+    <div className="min-h-full w-full text-zinc-900">
       <div ref={contentRef} style={contentStyle} className="min-h-full w-full">
         {!isMobile && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
@@ -933,30 +969,22 @@ export default function App() {
           document.body,
         )}
 
-        {/* Settings Modal - iOS ActionSheet */}
-        <BlurModal
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          variant="actionsheet"
-          buttons={[
-            {
-              label: "Clear data",
-              onPress: () => {
-                setResetPw("");
-                setResetStatus("idle");
-                setResetShake(false);
-                setResetOpen(true);
-                setSettingsOpen(false);
-              },
-              role: "destructive",
-            },
-            {
-              label: "Cancel",
-              role: "cancel",
-              onPress: () => setSettingsOpen(false),
-            },
-          ]}
-        />
+        {/* Settings screen rendered as a standalone portal so it isn't affected by
+            transformed ancestors and can support slide-to-close gestures. */}
+        {createPortal(
+          <SettingsScreen
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            onClearData={() => {
+              setResetPw("");
+              setResetStatus("idle");
+              setResetShake(false);
+              setResetOpen(true);
+              setSettingsOpen(false);
+            }}
+          />,
+          document.body,
+        )}
 
         {/* Reset Password Modal */}
         <BlurModal
@@ -1062,11 +1090,22 @@ export default function App() {
         {preview && (
           <PhotoPreview
             preview={preview}
+            photos={photos}
             memoryMode={memoryMode}
             closePreview={closePreview}
             deletePhoto={deletePhoto}
             photoNote={state.photoNotes[preview.id] || ""}
             onChangeNote={setPhotoNote}
+            onSelectPhoto={async (id: string) => {
+              // switch preview to another photo id (revoking previous blobUrl)
+              try {
+                if (preview?.blobUrl) URL.revokeObjectURL(preview.blobUrl);
+              } catch {}
+              const rec = await idbGetPhoto(id);
+              if (!rec) return;
+              const url = URL.createObjectURL(rec.blob);
+              setPreview({ kind: "photo", id: rec.id, blobUrl: url });
+            }}
             formatTS={formatTS}
           />
         )}
