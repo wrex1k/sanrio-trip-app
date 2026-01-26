@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef } from "react";
 
 type Row = {
   title: string;
@@ -28,7 +28,6 @@ function IconTile({ bg, children }: { bg: string; children: React.ReactNode }) {
   );
 }
 
-/** Minimal “Material-like” inline icons */
 const I = {
   Gear: (p: { className?: string }) => (
     <svg viewBox="0 0 24 24" fill="none" className={p.className}>
@@ -69,90 +68,6 @@ const I = {
       />
     </svg>
   ),
-  Map: (p: { className?: string }) => (
-    <svg viewBox="0 0 24 24" fill="none" className={p.className}>
-      <path
-        d="M10 21 3.5 18.5V4.5L10 7l7-2.5 3.5 1.5v14L17 17.5 10 21Z"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M10 7v14M17 4.5v13"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  ),
-  Compass: (p: { className?: string }) => (
-    <svg viewBox="0 0 24 24" fill="none" className={p.className}>
-      <path
-        d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z"
-        stroke="currentColor"
-        strokeWidth="2"
-      />
-      <path
-        d="M14.7 9.3 13.4 13.4 9.3 14.7l1.3-4.1 4.1-1.3Z"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ),
-  News: (p: { className?: string }) => (
-    <svg viewBox="0 0 24 24" fill="none" className={p.className}>
-      <path
-        d="M6 7h12v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8 10h8M8 13h8M8 16h6"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  ),
-  Camera: (p: { className?: string }) => (
-    <svg viewBox="0 0 24 24" fill="none" className={p.className}>
-      <path
-        d="M7 7h2l1-2h4l1 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
-        stroke="currentColor"
-        strokeWidth="2"
-      />
-    </svg>
-  ),
-  Controller: (p: { className?: string }) => (
-    <svg viewBox="0 0 24 24" fill="none" className={p.className}>
-      <path
-        d="M8 12h8a4 4 0 0 1 4 4v2a2 2 0 0 1-3.3 1.5l-2.1-1.8H9.4l-2.1 1.8A2 2 0 0 1 4 18v-2a4 4 0 0 1 4-4Z"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8.2 14.6h2.6M9.5 13.3v2.6"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M16.6 14.2h.01M18 15.6h.01"
-        stroke="currentColor"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  ),
   Trash: (p: { className?: string }) => (
     <svg viewBox="0 0 24 24" fill="none" className={p.className}>
       <path
@@ -168,172 +83,254 @@ const I = {
 
 export default function SettingsScreen({
   open,
-  onClose,
+  onClose, // kept even if unused (you may wire it later)
   onClearData,
+  onOpenAccount,
+  swipeDx,
+  swipeActive,
+  swipeAnimating,
+  stopWidget,
+  onToggleStopWidget,
+  bgIndex,
+  setBgIndex,
+  bgCount,
 }: {
   open: boolean;
   onClose: () => void;
   onClearData: () => void;
+  onOpenAccount?: () => void;
+  swipeDx?: number;
+  swipeActive?: boolean;
+  swipeAnimating?: boolean;
+  stopWidget?: boolean;
+  onToggleStopWidget?: (v: boolean) => void;
+  bgIndex?: number;
+  setBgIndex?: React.Dispatch<React.SetStateAction<number>>;
+  bgCount?: number;
 }) {
   if (!open) return null;
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const dragStartY = useRef<number | null>(null);
-  const dragging = useRef(false);
-  const [dragY, setDragY] = useState(0);
-
-  useEffect(() => {
-    setDragY(0);
-    dragStartY.current = null;
-    dragging.current = false;
-  }, [open]);
-
-  const onPointerDownSheet = (e: React.PointerEvent) => {
-    const sc = scrollRef.current;
-    if (sc && sc.scrollTop > 0) return;
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-    dragStartY.current = e.clientY;
-    dragging.current = true;
-  };
-
-  const onPointerMoveSheet = (e: React.PointerEvent) => {
-    if (!dragging.current || dragStartY.current == null) return;
-    const dy = e.clientY - dragStartY.current;
-    if (dy <= 0) {
-      setDragY(0);
-      return;
-    }
-    const resisted = dy > 180 ? 180 + (dy - 180) * 0.22 : dy;
-    setDragY(resisted);
-    e.preventDefault();
-  };
-
-  const onPointerUpSheet = (e: React.PointerEvent) => {
-    try {
-      (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
-    } catch {}
-    dragging.current = false;
-    const shouldClose = dragY > 120;
-    if (shouldClose) {
-      setDragY(window.innerHeight);
-      window.setTimeout(() => onClose(), 160);
-      return;
-    }
-    setDragY(0);
-  };
+  // Header name is static to avoid focus/gesture conflicts
+  const displayName = "Karinka 🌸";
 
   const groups: Group[] = [
     {
       rows: [
-        { title: "General", icon: <I.Gear />, iconBg: "bg-[#8e8e93]" },
-        { title: "Privacy", icon: <I.Hand />, iconBg: "bg-[#8e8e93]" },
-      ],
-    },
-    {
-      rows: [
-        { title: "iCloud", icon: <I.Cloud />, iconBg: "bg-[#0a84ff]" },
-        { title: "Maps", icon: <I.Map />, iconBg: "bg-[#32d74b]" },
-        { title: "Safari", icon: <I.Compass />, iconBg: "bg-[#0a84ff]" },
-        { title: "News", icon: <I.News />, iconBg: "bg-[#ff3b30]" },
-        {
-          title: "Photos & Camera",
-          icon: <I.Camera />,
-          iconBg: "bg-[#ffcc00]",
-        },
-        {
-          title: "Game Center",
-          icon: <I.Controller />,
-          iconBg: "bg-[#8e8e93]",
-        },
+        { title: "Stop widget", icon: <I.Gear />, iconBg: "bg-[#8e8e93]" },
       ],
     },
     {
       rows: [
         {
-          title: "Clear App Data",
-          icon: <I.Trash />,
-          iconBg: "bg-[#ff3b30]",
-          onClick: onClearData,
+          title: "Device",
+          icon: <I.Hand />,
+          iconBg: "bg-[#5ac8fa]",
+          rightText: "iKitty 12 mini",
+        },
+        {
+          title: "Operating system",
+          icon: <I.Cloud />,
+          iconBg: "bg-[#0a84ff]",
+          rightText: "iPaw OS",
         },
       ],
     },
   ];
 
+  const isStop = (stopWidget ?? false) as boolean;
+
   return (
-    <div className="fixed inset-0 z-50 bg-black">
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-2xl">
       {/* Safe area top */}
-      <div className="h-[env(safe-area-inset-top)] bg-black" />
+      <div className="h-[env(safe-area-inset-top)] bg-black/40" />
 
-      {/* iOS-like nav bar */}
-      <div className="sticky top-0 z-10 border-b border-white/10 bg-[#111113]/95 backdrop-blur">
-        <div className="relative flex h-12 items-center justify-center px-3">
-          <div className="text-[17px] font-semibold text-white">Settings</div>
-        </div>
-      </div>
-
-      {/* Scroll area */}
+      {/* Scroll area wrapper (receives horizontal swipe transform) */}
       <div
-        ref={scrollRef}
-        onPointerDown={onPointerDownSheet}
-        onPointerMove={onPointerMoveSheet}
-        onPointerUp={onPointerUpSheet}
-        onPointerCancel={onPointerUpSheet}
-        className="h-[calc(100vh-48px-env(safe-area-inset-top))] overflow-y-auto bg-black pb-[calc(env(safe-area-inset-bottom)+24px)] pt-3"
         style={{
-          transform: `translateY(${dragY}px)`,
-          transition: dragging.current ? "none" : "transform 160ms ease-out",
+          transform:
+            (swipeActive || swipeAnimating) && typeof swipeDx === "number"
+              ? `translateX(${swipeDx}px)`
+              : undefined,
+          transition: swipeAnimating ? "transform 200ms ease-out" : "none",
         }}
       >
-        {/* Big title (iOS Settings style) */}
-        <div className="px-4 pb-3">
-          <div className="text-[34px] leading-[40px] font-bold text-white">
-            Settings
-          </div>
-        </div>
-
-        {/* Groups */}
-        <div className="space-y-6">
-          {groups.map((g, gi) => (
-            <div
-              key={gi}
-              className="mx-4 overflow-hidden rounded-[14px] bg-[#1c1c1e]"
+        {/* Scroll area */}
+        <div
+          ref={scrollRef}
+          className="h-[calc(100vh-48px-env(safe-area-inset-top))] overflow-y-auto bg-transparent pb-[calc(env(safe-area-inset-bottom)+24px)] pt-3"
+          style={{
+            touchAction: "pan-y",
+          }}
+        >
+          {/* Account header */}
+          <div className="mx-4 mt-6 mb-4">
+            <button
+              onClick={() => onOpenAccount?.()}
+              className="w-full rounded-[14px] bg-white/6 backdrop-blur-sm p-4 flex items-center gap-4 active:scale-[0.995] transition-shadow shadow-md"
             >
-              {g.rows.map((row, ri) => (
-                <button
-                  key={`${row.title}-${ri}`}
-                  onClick={row.onClick}
-                  className="relative w-full text-left active:bg-white/5"
-                >
-                  {/* iOS inset separator */}
-                  {ri !== 0 && (
-                    <div className="absolute left-4 right-0 top-0 h-px bg-white/10" />
-                  )}
+              <div className="h-14 w-14 rounded-full bg-zinc-700 overflow-hidden flex-shrink-0 ring-1 ring-white/6">
+                <img
+                  src="/assets/widgets/widget.png"
+                  alt="Avatar"
+                  className="h-full w-full object-cover"
+                />
+              </div>
 
-                  <div className="flex items-center gap-3 px-4 py-[12px]">
-                    <IconTile bg={row.iconBg}>{row.icon}</IconTile>
+              <div className="flex-1 text-left">
+                <div className="text-white font-semibold text-lg">
+                  {displayName}
+                </div>
+                <div className="text-sm text-white/70 mt-0.5">
+                  Apple Account, iCloud+, and more
+                </div>
+              </div>
+            </button>
+          </div>
+          {/* Groups */}
+          <div className="space-y-6">
+            {groups.map((g, gi) => (
+              <div
+                key={gi}
+                className="mx-4 overflow-hidden rounded-[14px] bg-[#1c1c1e]"
+              >
+                {g.rows.map((row, ri) => {
+                  const isStopRow = row.title === "Stop widget";
+                  const RowTag: any = isStopRow ? "div" : "button";
 
-                    <div className="flex-1">
-                      <div className="text-[16px] text-white">{row.title}</div>
-                    </div>
+                  return (
+                    <div key={`${gi}-${ri}`}>
+                      <RowTag
+                        onClick={!isStopRow ? row.onClick : undefined}
+                        className="relative w-full text-left active:bg-white/5"
+                        {...(!isStopRow ? { type: "button" } : {})}
+                      >
+                        {ri !== 0 && (
+                          <div className="absolute left-4 right-0 top-0 h-px bg-white/10" />
+                        )}
 
-                    <div className="flex items-center gap-2">
-                      {row.rightText && (
-                        <div className="text-[15px] text-[#8e8e93]">
-                          {row.rightText}
+                        <div className="flex items-center gap-3 px-4 py-3">
+                          <IconTile bg={row.iconBg}>{row.icon}</IconTile>
+
+                          <div className="flex-1">
+                            <div className="text-base text-white">
+                              {row.title}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {row.rightText && (
+                              <div className="text-base text-[#8e8e93]">
+                                {row.rightText}
+                              </div>
+                            )}
+
+                            {isStopRow ? (
+                              <button
+                                type="button"
+                                onClick={() => onToggleStopWidget?.(!isStop)}
+                                className="flex items-center"
+                                aria-pressed={isStop}
+                              >
+                                <div
+                                  className={[
+                                    "w-12 h-7 rounded-full p-1",
+                                    isStop ? "bg-[#34C759]" : "bg-white/10",
+                                  ].join(" ")}
+                                >
+                                  <div
+                                    className={
+                                      "w-5 h-5 bg-white rounded-full transform transition-transform duration-200 " +
+                                      (isStop
+                                        ? "translate-x-5"
+                                        : "translate-x-0")
+                                    }
+                                  />
+                                </div>
+                              </button>
+                            ) : row.title === "Device" ||
+                              row.title === "Operating system" ? null : (
+                              <div className="text-[#8e8e93] text-base leading-none">
+                                ›
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </RowTag>
+
+                      {isStopRow && (
+                        <div className="px-4 pb-3">
+                          <div className="h-px bg-white/10" />
+                          <div className="mt-3 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <IconTile bg="bg-[#0a84ff]">
+                                <I.Cloud />
+                              </IconTile>
+                              <div className="text-base text-white">
+                                Background
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const count = bgCount ?? 2;
+                                  const idx = (bgIndex ?? 0) - 1;
+                                  const next = ((idx % count) + count) % count;
+                                  setBgIndex?.(next);
+                                }}
+                                className="w-8 h-8 rounded-full bg-white/8 text-white flex items-center justify-center"
+                                aria-label="Previous background"
+                              >
+                                ‹
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const count = bgCount ?? 2;
+                                  const idx = (bgIndex ?? 0) + 1;
+                                  const next = idx % count;
+                                  setBgIndex?.(next);
+                                }}
+                                className="w-8 h-8 rounded-full bg-white/8 text-white flex items-center justify-center"
+                                aria-label="Next background"
+                              >
+                                ›
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       )}
-                      <div className="text-[#8e8e93] text-[18px] leading-none">
-                        ›
-                      </div>
                     </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
 
-        <div className="h-6" />
+          {/* Clear data */}
+          <div className="mx-4 mt-6 overflow-hidden rounded-[14px] bg-[#1c1c1e]">
+            <button
+              type="button"
+              onClick={onClearData}
+              className="relative w-full text-left active:bg-white/5"
+            >
+              <div className="flex items-center gap-3 px-4 py-3">
+                <IconTile bg="bg-[#ff3b30]">
+                  <I.Trash />
+                </IconTile>
+
+                <div className="flex-1">
+                  <div className="text-base text-white">Clear data</div>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <div className="h-6" />
+        </div>
       </div>
     </div>
   );

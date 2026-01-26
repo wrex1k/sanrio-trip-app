@@ -44,6 +44,19 @@ export const ASSETS = {
   } as Record<string, string>,
 };
 
+// Wallpapers available in the app — only include files that exist in the
+// `public/assets/wallpapers` folder. Update this list if you add/remove files.
+export const WALLPAPERS: string[] = [
+  "/assets/wallpapers/wall1.jpg",
+  "/assets/wallpapers/wall2.jpg",
+  "/assets/wallpapers/wall3.jpg",
+  "/assets/wallpapers/wall4.jpg",
+  "/assets/wallpapers/wall5.jpg",
+  "/assets/wallpapers/wall6.jpg",
+  "/assets/wallpapers/wall7.jpg",
+  "/assets/wallpapers/wall8.jpg",
+  "/assets/wallpapers/wall9.jpg",
+];
 export function formatTS(ts: number) {
   const d = new Date(ts);
   return d.toLocaleString(undefined, {

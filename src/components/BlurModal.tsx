@@ -5,7 +5,7 @@ type Role = "default" | "cancel" | "destructive";
 
 export type BlurModalButton = {
   label: string;
-  onPress?: () => void;
+  onPress?: () => void | boolean | Promise<void | boolean>;
   role?: Role;
   disabled?: boolean;
   testID?: string;
@@ -22,6 +22,8 @@ export default function BlurModal({
   ensureCancel = true,
   cancelLabel = "Cancel",
   shake = false,
+  /** optional tailwind z-index class, e.g. 'z-50' */
+  zIndex = "z-50",
 }: {
   open: boolean;
   title?: string;
@@ -36,6 +38,7 @@ export default function BlurModal({
   cancelLabel?: string;
   /** If true, apply a shake animation to the modal container. */
   shake?: boolean;
+  zIndex?: string;
 }) {
   if (!open) return null;
 
@@ -156,8 +159,9 @@ export default function BlurModal({
             <button
               disabled={left.disabled}
               data-testid={left.testID}
-              onClick={() => {
-                left.onPress?.();
+              onClick={async () => {
+                const r = await left.onPress?.();
+                if (r === false) return;
                 onClose();
               }}
               className={`${rowBtn} flex-1`}
@@ -171,8 +175,9 @@ export default function BlurModal({
             <button
               disabled={right.disabled}
               data-testid={right.testID}
-              onClick={() => {
-                right.onPress?.();
+              onClick={async () => {
+                const r = await right.onPress?.();
+                if (r === false) return;
                 onClose();
               }}
               className={`${rowBtn} flex-1`}
@@ -194,8 +199,9 @@ export default function BlurModal({
               <button
                 disabled={b.disabled}
                 data-testid={b.testID}
-                onClick={() => {
-                  b.onPress?.();
+                onClick={async () => {
+                  const r = await b.onPress?.();
+                  if (r === false) return;
                   onClose();
                 }}
                 className={rowBtn}
@@ -303,8 +309,9 @@ export default function BlurModal({
                 <button
                   disabled={b.disabled}
                   data-testid={b.testID}
-                  onClick={() => {
-                    b.onPress?.();
+                  onClick={async () => {
+                    const r = await b.onPress?.();
+                    if (r === false) return;
                     onClose();
                   }}
                   className={rowBtn}
@@ -331,23 +338,24 @@ export default function BlurModal({
           <div className="mt-3">
             {cancelButtons.map((b, i) => (
               <button
-                key={i}
-                disabled={b.disabled}
-                data-testid={b.testID}
-                onClick={() => {
-                  b.onPress?.();
-                  onClose();
-                }}
-                className={[
-                  rowBtn,
-                  "rounded-[14px]",
-                  "shadow-[0_18px_45px_rgba(0,0,0,0.45)]",
-                  surface,
-                ].join(" ")}
-                style={{ color: IOS_BLUE, fontWeight: 600 }}
-              >
-                {b.label}
-              </button>
+                  key={i}
+                  disabled={b.disabled}
+                  data-testid={b.testID}
+                  onClick={async () => {
+                    const r = await b.onPress?.();
+                    if (r === false) return;
+                    onClose();
+                  }}
+                  className={[
+                    rowBtn,
+                    "rounded-[14px]",
+                    "shadow-[0_18px_45px_rgba(0,0,0,0.45)]",
+                    surface,
+                  ].join(" ")}
+                  style={{ color: IOS_BLUE, fontWeight: 600 }}
+                >
+                  {b.label}
+                </button>
             ))}
           </div>
         ) : null}
@@ -388,8 +396,9 @@ export default function BlurModal({
               <button
                 disabled={b.disabled}
                 data-testid={b.testID}
-                onClick={() => {
-                  b.onPress?.();
+                onClick={async () => {
+                  const r = await b.onPress?.();
+                  if (r === false) return;
                   onClose();
                 }}
                 className={[
@@ -410,7 +419,7 @@ export default function BlurModal({
   );
 
   return (
-    <div className={`fixed inset-0 z-50 flex ${containerAlign} px-5 pb-6`}>
+    <div className={`fixed inset-0 ${zIndex} flex ${containerAlign} px-5 pb-6`}>
       {/* overlay must not capture clicks */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-none" />
 

@@ -14,6 +14,9 @@ export default function HomeScreen({
   onAddMoment,
   onGoMemories,
   onGoSettings,
+  stopWidget,
+  widgetIndex,
+  setWidgetIndex,
 }: {
   state: AppState;
 
@@ -23,12 +26,12 @@ export default function HomeScreen({
   onAddMoment: () => void;
   onGoMemories: () => void;
   onGoSettings: () => void;
+  stopWidget?: boolean;
+  widgetIndex?: number;
+  setWidgetIndex?: React.Dispatch<React.SetStateAction<number>>;
 }) {
   const ASSETS = {
-    widgets: [
-      "/assets/widgets/widget.png",
-      "/assets/widgets/widget1.png",
-    ],
+    widgets: ["/assets/widgets/widget.png", "/assets/widgets/widget1.png"],
     icons: {
       camera: "/assets/icons/Camera.png",
       gallery: "/assets/icons/Photos.png",
@@ -54,19 +57,32 @@ export default function HomeScreen({
     { key: "settings", label: "Settings", isSettings: true },
   ];
 
-  const [widgetIndex, setWidgetIndex] = useState(0);
+  // support global widget control via props passed from App; if not provided, keep local state
+  const [localWidgetIndex, setLocalWidgetIndex] = useState(0);
 
   useEffect(() => {
-    const t = setInterval(() => setWidgetIndex((i) => (i + 1) % ASSETS.widgets.length), 3500);
+    if (stopWidget) {
+      // stop cycling, preserve current index
+      return;
+    }
+    const t = setInterval(() => {
+      if (typeof setWidgetIndex === "function") {
+        setWidgetIndex((i) => (i + 1) % ASSETS.widgets.length);
+      } else {
+        setLocalWidgetIndex((i) => (i + 1) % ASSETS.widgets.length);
+      }
+    }, 3500);
     return () => clearInterval(t);
-  }, []);
+  }, [stopWidget, setWidgetIndex]);
+
+  const displayedWidgetIndex = widgetIndex ?? localWidgetIndex;
 
   return (
     <div className="px-5">
       <div className="mt-4 rounded-[28px] overflow-hidden shadow-2xl bg-white/35 backdrop-blur">
         <div className="relative">
           <img
-            src={ASSETS.widgets[widgetIndex]}
+            src={ASSETS.widgets[displayedWidgetIndex]}
             alt=""
             className="block w-full -mt-3"
           />
@@ -102,7 +118,9 @@ export default function HomeScreen({
             !state.unlocked[key] ||
             (memoryMode && key !== "memories" && key !== "export");
           const disabled = memoryMode && key !== "memories" && key !== "export";
-          const used = (key === "checkIn" && !!state.checkInAt) || (key === "checkOut" && !!state.checkOutAt);
+          const used =
+            (key === "checkIn" && !!state.checkInAt) ||
+            (key === "checkOut" && !!state.checkOutAt);
           const visuallyLocked = locked || used;
           return (
             <button
@@ -111,7 +129,12 @@ export default function HomeScreen({
               onClick={() => onTapIcon(key)}
               disabled={disabled || used}
             >
-              <div className={classNames("relative", visuallyLocked && "opacity-60")}>
+              <div
+                className={classNames(
+                  "relative",
+                  visuallyLocked && "opacity-60",
+                )}
+              >
                 <div className="w-[64px] h-[64px] rounded-[18px] shadow-2xl bg-white/45 backdrop-blur overflow-hidden">
                   <img
                     src={ASSETS.icons[String(key)]}
