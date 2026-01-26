@@ -22,6 +22,7 @@ export type AppState = {
   checkOutAt: number | null;
   tripEvents: TripEvent[];
   photoNotes: Record<string, string>;
+  confirmedTickets: Record<number, boolean>;
 };
 
 export type PhotoRecord = {

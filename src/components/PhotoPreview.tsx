@@ -13,7 +13,7 @@ export default function PhotoPreview({
   onChangeNote,
   formatTS,
 }: {
-  preview: { kind: "photo"; id: string; blobUrl: string } | null;
+  preview: { kind: "photo" | "ticket"; id: string; blobUrl: string } | null;
   photos: PhotoRecord[];
   memoryMode: boolean;
   closePreview: () => void;
@@ -100,15 +100,15 @@ export default function PhotoPreview({
       const opacity = Math.max(0, 1 - Math.abs(dy) / 300);
       c.style.transform = `translate3d(0, ${dy}px, 0)`;
       c.style.opacity = `${opacity}`;
-      bg.style.backgroundColor = `rgba(0, 0, 0, ${Math.max(0, 0.8 * opacity)})`;
+      bg.style.backgroundColor = `rgba(0, 0, 0, ${Math.max(0, 0.4 * opacity)})`;
     } else if (mode === "h") {
       c.style.transform = `translate3d(${dx}px, 0, 0)`;
       c.style.opacity = "1";
-      bg.style.backgroundColor = `rgba(0, 0, 0, 0.8)`;
+      bg.style.backgroundColor = `rgba(0, 0, 0, 0.4)`;
     } else {
       c.style.transform = `translate3d(0, 0, 0)`;
       c.style.opacity = "1";
-      bg.style.backgroundColor = `rgba(0, 0, 0, 0.8)`;
+      bg.style.backgroundColor = `rgba(0, 0, 0, 0.4)`;
     }
   };
 
@@ -130,7 +130,7 @@ export default function PhotoPreview({
     if (backgroundRef.current) {
       backgroundRef.current.style.transition =
         "background-color 220ms cubic-bezier(0.4, 0, 0.2, 1)";
-      backgroundRef.current.style.backgroundColor = "rgba(0, 0, 0, 0.8)";
+      backgroundRef.current.style.backgroundColor = "rgba(0, 0, 0, 0.4)";
     }
 
     window.setTimeout(() => {
@@ -221,7 +221,6 @@ export default function PhotoPreview({
       dxRef.current = 0;
       applyTransform();
       e.stopPropagation();
-      e.preventDefault();
       return;
     }
 
@@ -237,7 +236,6 @@ export default function PhotoPreview({
       dyRef.current = 0;
       applyTransform();
       e.stopPropagation();
-      e.preventDefault();
     }
   };
 
@@ -298,13 +296,14 @@ export default function PhotoPreview({
     <div
       ref={backgroundRef}
       className="fixed inset-0 z-40 bg-black/40 backdrop-blur-2xl flex items-center justify-center p-4"
-      style={{ pointerEvents: "auto" }}
+      style={{ pointerEvents: animating ? "none" : "auto" }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
       <div
         ref={containerRef}
         className="max-w-[900px] w-full will-change-transform"
+        style={{ touchAction: "none" }}
         onTouchStart={(e) => {
           onTouchStart(e);
           e.stopPropagation();
@@ -336,15 +335,18 @@ export default function PhotoPreview({
           />
         </div>
 
-        {!memoryMode && (
+        {!memoryMode && preview.kind === "photo" && (
           <div className="mt-3 flex justify-between items-center">
             <div className="text-white/60 text-sm px-3 py-1">
               {formatPhotoDate(
                 photos.find((p) => p.id === preview.id)?.at || Date.now(),
               )}
             </div>
+
             <button
-              className="text-red-400 px-3 py-1 hover:text-red-300 active:text-red-500 transition-colors"
+              className={
+                "text-red-400 px-3 py-1 hover:text-red-300 active:text-red-500 transition-colors"
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();

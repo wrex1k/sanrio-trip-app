@@ -8,6 +8,7 @@ import MemoriesScreen from "./components/MemoriesScreen";
 import PhotoPreview from "./components/PhotoPreview";
 import GalleryScreen from "./components/GalleryScreen";
 import HomeScreen from "./components/HomeScreen";
+import TicketsScreen from "./components/TicketsScreen";
 import Dock from "./components/Dock";
 import Toast from "./components/Toast";
 import NavigationProvider, { useNavigation } from "./navigation/navigation";
@@ -37,6 +38,7 @@ const defaultState: AppState = {
   checkOutAt: null,
   tripEvents: [],
   photoNotes: {},
+  confirmedTickets: {},
 };
 
 function loadState(): AppState {
@@ -184,7 +186,7 @@ const ASSETS = {
   } as Record<string, string>,
 };
 
-type Screen = "home" | "gallery" | "checkout" | "memories";
+type Screen = "home" | "gallery" | "checkout" | "memories" | "tickets";
 
 function AppInner() {
   const [state, setState] = useState<AppState>(() => loadState());
@@ -354,6 +356,19 @@ function AppInner() {
       duration,
     ) as unknown as number;
   };
+
+  // Listen for ticket confirmations from PhotoPreview and show a toast
+  useEffect(() => {
+    const handler = (e: any) => {
+      try {
+        const txt = "Successfully confirmed";
+        showToast(txt);
+      } catch {}
+    };
+    window.addEventListener("ticketConfirmed", handler as EventListener);
+    return () =>
+      window.removeEventListener("ticketConfirmed", handler as EventListener);
+  }, []);
 
   const refreshPhotos = async () => {
     const all = await idbGetAllPhotos();
@@ -816,6 +831,7 @@ function AppInner() {
                     onGoSettings={() =>
                       nav.open("settings", undefined, "close")
                     }
+                    onGoTickets={() => nav.navigate("tickets")}
                     stopWidget={stopWidget}
                     widgetIndex={widgetIndex}
                     setWidgetIndex={setWidgetIndex}
@@ -839,6 +855,45 @@ function AppInner() {
                     onBack={() => nav.navigate("home")}
                     onOpenPhoto={(id) => openPhotoPreview(id)}
                     onEditPhotoNote={(id, note) => setPhotoNote(id, note)}
+                  />
+                )}
+                {currentScreen === "tickets" && (
+                  <TicketsScreen
+                    openPreview={(blobUrl: string, id: string) =>
+                      nav.open(
+                        "photoPreview",
+                        { id, blobUrl, kind: "ticket" },
+                        "delegate",
+                      )
+                    }
+                    confirmedTickets={state.confirmedTickets}
+                    onConfirmTicket={(idx: number) =>
+                      nav.open(
+                        "confirm",
+                        {
+                          title: "Confirm ticket",
+                          text: "Are you sure you want to confirm this ticket?",
+                          onConfirm: () => {
+                            setState((s) => ({
+                              ...s,
+                              confirmedTickets: {
+                                ...(s.confirmedTickets || {}),
+                                [idx]: true,
+                              },
+                            }));
+                            try {
+                              window.dispatchEvent(
+                                new CustomEvent("ticketConfirmed", {
+                                  detail: { id: `ticket:${idx}` },
+                                }),
+                              );
+                            } catch {}
+                            showToast("Ticket confirmed");
+                          },
+                        },
+                        "block",
+                      )
+                    }
                   />
                 )}
               </>
@@ -918,13 +973,16 @@ function AppInner() {
                                 setResetStatus("bad");
                                 setResetShake(true);
                                 haptic();
-                                window.setTimeout(() => setResetShake(false), 450);
+                                window.setTimeout(
+                                  () => setResetShake(false),
+                                  450,
+                                );
                                 return false;
                               }
                               setResetStatus("ok");
                               localStorage.removeItem(LS_KEY);
                               await clearAllPhotos();
-                              setState(defaultState);
+                              setState({ ...defaultState, confirmedTickets: {} });
                               showToast("App reset");
                               return true;
                             },
@@ -1013,7 +1071,7 @@ function AppInner() {
                         preview={
                           layer.props
                             ? {
-                                kind: "photo",
+                                kind: layer.props.kind || "photo",
                                 id: layer.props.id,
                                 blobUrl: layer.props.blobUrl,
                               }

@@ -14,6 +14,7 @@ export default function HomeScreen({
   onAddMoment,
   onGoMemories,
   onGoSettings,
+  onGoTickets,
   stopWidget,
   widgetIndex,
   setWidgetIndex,
@@ -26,6 +27,7 @@ export default function HomeScreen({
   onAddMoment: () => void;
   onGoMemories: () => void;
   onGoSettings: () => void;
+  onGoTickets?: () => void;
   stopWidget?: boolean;
   widgetIndex?: number;
   setWidgetIndex?: React.Dispatch<React.SetStateAction<number>>;
@@ -35,6 +37,7 @@ export default function HomeScreen({
     icons: {
       camera: "/assets/icons/Camera.png",
       gallery: "/assets/icons/Photos.png",
+      tickets: "/assets/icons/Tickets.png",
       checkIn: "/assets/icons/Calendar.png",
       checkOut: "/assets/icons/Clock.png",
       memories: "/assets/icons/Notes.png",
@@ -44,12 +47,13 @@ export default function HomeScreen({
   };
 
   const icons: Array<{
-    key: UnlockKey | "settings";
+    key: UnlockKey | "settings" | "tickets";
     label: string;
     isSettings?: boolean;
   }> = [
     { key: "camera", label: "Camera" },
     { key: "gallery", label: "Gallery" },
+    { key: "tickets", label: "Tickets" },
     { key: "checkIn", label: "Check-in" },
     { key: "checkOut", label: "Check-out" },
     { key: "memories", label: "Memories" },
@@ -113,6 +117,30 @@ export default function HomeScreen({
               </button>
             );
           }
+
+          if ((it.key as string) === "tickets") {
+            return (
+              <button
+                key={String(it.key)}
+                className="flex flex-col items-center gap-2 active:scale-[0.98] transition"
+                onClick={() => onGoTickets && onGoTickets()}
+              >
+                <div className="relative">
+                  <div className="w-[64px] h-[64px] rounded-[18px] shadow-2xl bg-white/45 backdrop-blur overflow-hidden">
+                    <img
+                      src={ASSETS.icons.tickets}
+                      alt="Tickets"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+                <div className="text-[12px] text-zinc-900/80 font-medium">
+                  {it.label}
+                </div>
+              </button>
+            );
+          }
+
           const key = it.key as UnlockKey;
           const locked =
             !state.unlocked[key] ||

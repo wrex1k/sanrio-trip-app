@@ -338,24 +338,24 @@ export default function BlurModal({
           <div className="mt-3">
             {cancelButtons.map((b, i) => (
               <button
-                  key={i}
-                  disabled={b.disabled}
-                  data-testid={b.testID}
-                  onClick={async () => {
-                    const r = await b.onPress?.();
-                    if (r === false) return;
-                    onClose();
-                  }}
-                  className={[
-                    rowBtn,
-                    "rounded-[14px]",
-                    "shadow-[0_18px_45px_rgba(0,0,0,0.45)]",
-                    surface,
-                  ].join(" ")}
-                  style={{ color: IOS_BLUE, fontWeight: 600 }}
-                >
-                  {b.label}
-                </button>
+                key={i}
+                disabled={b.disabled}
+                data-testid={b.testID}
+                onClick={async () => {
+                  const r = await b.onPress?.();
+                  if (r === false) return;
+                  onClose();
+                }}
+                className={[
+                  rowBtn,
+                  "rounded-[14px]",
+                  "shadow-[0_18px_45px_rgba(0,0,0,0.45)]",
+                  surface,
+                ].join(" ")}
+                style={{ color: IOS_BLUE, fontWeight: 600 }}
+              >
+                {b.label}
+              </button>
             ))}
           </div>
         ) : null}

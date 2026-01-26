@@ -71,6 +71,18 @@ export default function useGlobalSwipe(nav: any) {
         return;
       }
 
+      // For tickets view only allow swipes started from the left edge
+      if (currentScreen === "tickets") {
+        tracking = startX <= EDGE;
+        startedFromEdge = tracking;
+        maybeTrack = true;
+        if (tracking) {
+          setSwipeAnimating(false);
+          setSwipeActive(true);
+        }
+        return;
+      }
+
       if (currentScreen === "gallery") {
         // Allow promotion from center (maybeTrack=true) so back-swipe can start away from edge
         tracking = startX <= EDGE;
@@ -104,16 +116,16 @@ export default function useGlobalSwipe(nav: any) {
         const dx = t.clientX - startX;
         const dy = Math.abs(t.clientY - startY);
         if (Math.abs(dx) > 8 && Math.abs(dx) > dy * 1.2) {
-          // For settings sheet only allow promotion on rightward swipes
-          if (top?.name === "settings" && dx <= 0) {
+          // For settings and tickets only allow promotion on rightward swipes
+          const currentScreen = getCurrentScreen();
+          if ((top?.name === "settings" || currentScreen === "tickets") && dx <= 0) {
             return;
           }
           tracking = true;
           // If promoted from maybeTrack while settings is top or we're on gallery,
           // treat as startedFromEdge so the swipe can complete.
-          const currentScreen = getCurrentScreen();
           startedFromEdge =
-            top?.name === "settings" || currentScreen === "gallery";
+            top?.name === "settings" || currentScreen === "gallery" || currentScreen === "tickets";
           maybeTrack = false;
           setSwipeAnimating(false);
           setSwipeActive(true);
@@ -134,7 +146,11 @@ export default function useGlobalSwipe(nav: any) {
       }
 
       const currentScreen = getCurrentScreen();
-      if (top?.name === "settings" || currentScreen === "gallery") {
+      if (
+        top?.name === "settings" ||
+        currentScreen === "gallery" ||
+        currentScreen === "tickets"
+      ) {
         if (dx < 0) {
           e.preventDefault();
           scheduleSwipeDx(0);
