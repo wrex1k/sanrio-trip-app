@@ -1,39 +1,43 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { TripEvent } from "../shared";
 
-function TypeBadge({ type }: { type: TripEvent["type"] }) {
-  if (type === "photo") return null;
+function TypeBadge({ e }: { e: TripEvent }) {
+  if (e.type === "photo") return null;
   const label =
-    type === "checkin"
-      ? "Check-in"
-      : type === "checkout"
-        ? "Check-out"
-        : type === "arrival"
-          ? "Moment"
-          : "";
-
+    e.type === "checkin" ? "Check-in" : e.type === "checkout" ? "Check-out" : e.type === "arrival" ? e.note || "Moment" : "";
+  if (!label) return null;
   const soft =
-    type === "arrival"
+    e.type === "arrival"
       ? "bg-rose-50/80 text-pink-700 ring-pink-200/70"
-      : type === "checkout"
-        ? "bg-fuchsia-50/80 text-fuchsia-700 ring-fuchsia-200/70"
-        : "bg-white/70 text-zinc-800 ring-black/5";
-
+      : e.type === "checkout"
+      ? "bg-fuchsia-50/80 text-fuchsia-700 ring-fuchsia-200/70"
+      : "bg-white/70 text-zinc-800 ring-black/5";
   return (
-    <div
-      className={[
-        "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold",
-        "ring-1 shadow-sm",
-        soft,
-      ].join(" ")}
-    >
+    <div className={["inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold", "ring-1 shadow-sm", soft].join(" ")}>
       <span className="inline-block h-2 w-2 rounded-full bg-current opacity-70" />
       {label}
-      <span aria-hidden className="ml-1 opacity-80">
-        🎀
-      </span>
+      <span aria-hidden className="ml-1 opacity-80">🎀</span>
     </div>
   );
+}
+
+function ConfirmBadge({ confirmed }: { confirmed?: boolean }) {
+  if (!confirmed) return null;
+  return (
+    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">confirmed</span>
+  );
+}
+
+function TicketBadge({ ticket }: { ticket?: any }) {
+  if (!ticket) return null;
+  const text = typeof ticket === "string" ? ticket : typeof ticket === "boolean" ? "Ticket" : ticket.label ?? "Ticket";
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">🎟️ {text}</span>
+  );
+}
+
+function MetaPill({ children }: { children: React.ReactNode }) {
+  return <span className="rounded-full bg-zinc-50 px-3 py-1 text-[11px] font-medium text-zinc-600">{children}</span>;
 }
 
 export default function TimelineCard({
@@ -47,35 +51,25 @@ export default function TimelineCard({
   onOpenPhoto: (id: string) => void;
   onEditPhotoNote: (id: string, note: string) => void;
 }) {
-  const timeText = (() => {
+  const timeText = useMemo(() => {
     const d = new Date(e.at);
     const now = new Date();
-    const isSameDay =
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate();
-    if (isSameDay) {
-      const time = d.toLocaleTimeString(undefined, {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-      return `Today - ${time}`;
-    }
-    return d.toLocaleString();
-  })();
+    const isSameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    return isSameDay ? `Today · ${time}` : d.toLocaleString();
+  }, [e.at]);
+
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
 
-  // IndexedDB helpers (local copy) to load the photo blob
+  // IndexedDB helpers
   const DB_NAME = "sanrio_trip_db";
   const STORE = "photos";
-
   function openDB(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains(STORE))
-          db.createObjectStore(STORE, { keyPath: "id" });
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -115,79 +109,55 @@ export default function TimelineCard({
     };
   }, [e.photoId, e.type]);
 
+  const title = (e as any).title ?? (e as any).name ?? e.type;
+  const note = (e as any).note as string | undefined;
+  const sidequestNote = (e as any).sidequestNote as string | undefined;
+  const ticket = (e as any).ticket;
+  const confirmed = (e as any).confirmed as boolean | undefined;
+
   return (
-    <div className="relative overflow-hidden rounded-[28px] bg-white/70 shadow-sm ring-1 ring-black/5">
-      {/* subtle top highlight */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-pink-200/25 via-transparent to-rose-200/20" />
-      {/* tiny sparkles */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.10]"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 18% 22%, rgba(244,63,94,.45) 0 1.8px, transparent 2.6px), radial-gradient(circle at 84% 28%, rgba(236,72,153,.45) 0 1.8px, transparent 2.6px), radial-gradient(circle at 38% 78%, rgba(244,114,182,.45) 0 1.8px, transparent 2.6px)",
-        }}
-      />
-
-      <div className="relative p-4">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-3">
-              <TypeBadge type={e.type} />
-
-              <div className="shrink-0 rounded-full bg-white/70 px-3 py-1 text-[11px] font-medium text-zinc-700/80 ring-1 ring-black/5">
-                {timeText}
-              </div>
+    <div className="rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <TypeBadge e={e} />
+              <ConfirmBadge confirmed={confirmed} />
+              <TicketBadge ticket={ticket} />
             </div>
+            <div className="mt-2 text-sm font-medium text-zinc-900/90 truncate">{title}</div>
+          </div>
+          <div className="shrink-0"><MetaPill>{timeText}</MetaPill></div>
+        </div>
 
-            {(e.type === "arrival" || e.type === "checkout") && e.note && (
-              <div className="mt-2 text-sm text-zinc-800/80 leading-relaxed">
-                {e.note}
-              </div>
+        {(e.type === "arrival" || e.type === "checkout" || e.type === "checkin") && note && (
+          <p className="mt-3 text-sm leading-relaxed text-zinc-700">{note}</p>
+        )}
+
+        {sidequestNote && (
+          <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <span className="mr-1 font-medium">Side quest:</span>
+            {sidequestNote}
+          </div>
+        )}
+
+        {e.type === "photo" && e.photoId && (
+          <div className="mt-3">
+            {photoUrl ? (
+              <button className="w-full overflow-hidden rounded-xl ring-1 ring-black/5" onClick={() => onOpenPhoto(e.photoId!)}>
+                <img src={photoUrl} alt={photoNote || "photo"} className="h-56 w-full object-cover block" />
+              </button>
+            ) : (
+              <button className="w-full rounded-xl bg-zinc-50 px-4 py-4 text-sm font-medium text-zinc-800 ring-1 ring-black/5 active:scale-[0.99]" onClick={() => onOpenPhoto(e.photoId!)}>
+                Open photo <span className="ml-2">📸</span>
+              </button>
             )}
 
-            {e.type === "photo" && e.photoId && (
-              <div className="mt-3">
-                {/* Show inline photo when available, otherwise Polaroid-like button */}
-                {photoUrl ? (
-                  <div className="w-full overflow-hidden rounded-[18px] ring-1 ring-black/5 bg-white/70 shadow-sm">
-                    <button
-                      className="w-full p-0 bg-transparent rounded-[18px]"
-                      onClick={() => onOpenPhoto(e.photoId!)}
-                    >
-                      <img
-                        src={photoUrl}
-                        alt={photoNote || "photo"}
-                        className="w-full h-56 object-cover rounded-[18px] block"
-                      />
-                    </button>
-                  </div>
-                ) : (
-                  // Polaroid-like button fallback
-                  <button
-                    className={[
-                      "w-full overflow-hidden rounded-[22px] ring-1 ring-black/5",
-                      "bg-white/75 shadow-sm transition active:scale-[0.99]",
-                      "hover:bg-white/85",
-                    ].join(" ")}
-                    onClick={() => onOpenPhoto(e.photoId!)}
-                  >
-                    <div className="flex items-center justify-between px-4 py-4">
-                      <div className="text-sm font-semibold text-zinc-900/80">
-                        Open photo
-                      </div>
-                      <div className="text-base opacity-80">📸</div>
-                    </div>
-
-                    <div className="px-4 pb-4">
-                      <div className="h-2 w-24 rounded-full bg-pink-200/60" />
-                      <div className="mt-2 h-2 w-16 rounded-full bg-rose-200/50" />
-                    </div>
-                  </button>
-                )}
-              </div>
+            {photoNote && (
+              <div className="mt-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-600">{photoNote}</div>
             )}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

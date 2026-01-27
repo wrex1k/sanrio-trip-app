@@ -38,7 +38,7 @@ export default function EditorView() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const nav = useNavigation();
   const { swipeDx, swipeActive, swipeAnimating } = useGlobalSwipe(nav);
-  
+
   const LS_EDITOR = "sanrio_editor_draft_v1";
   const [slots, setSlots] = useState<string[]>(() => {
     try {

@@ -906,13 +906,19 @@ function AppInner() {
                         placeholder: "Password",
                         validate: (val: string) => {
                           const norm = normalizePass(val).replace(/\s+/g, "");
-                          const target = normalizePass(SIDEQUESTS_PIN).replace(/\s+/g, "");
+                          const target = normalizePass(SIDEQUESTS_PIN).replace(
+                            /\s+/g,
+                            "",
+                          );
                           return norm === target;
                         },
                         onSuccess: async () => {
                           setState((s) => ({
                             ...s,
-                            unlocked: { ...(s.unlocked || {}), sidequest: true },
+                            unlocked: {
+                              ...(s.unlocked || {}),
+                              sidequest: true,
+                            },
                           }));
                           nav.open("sidequest", undefined, "close");
                         },
@@ -942,6 +948,9 @@ function AppInner() {
                     onBack={() => nav.navigate("home")}
                     onOpenPhoto={(id) => openPhotoPreview(id)}
                     onEditPhotoNote={(id, note) => setPhotoNote(id, note)}
+                    swipeDx={swipeDx}
+                    swipeActive={swipeActive}
+                    swipeAnimating={swipeAnimating}
                   />
                 )}
                 {currentScreen === "tickets" && (
