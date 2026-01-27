@@ -133,6 +133,10 @@ export default function BlurModal({
     return shake ? `${base} animate-[shake_0.45s_ease-in-out]` : base;
   }, [isAlert, isActionSheet, isForm, surface, shake]);
 
+  const shakeStyle: React.CSSProperties | undefined = shake
+    ? { animation: "shake 0.45s ease-in-out" }
+    : undefined;
+
   // --- ALERT ---
   const renderAlertButtons = () => {
     if (!normalizedButtons.length) return null;
@@ -432,7 +436,12 @@ export default function BlurModal({
         }}
       />
 
-      <div className={innerClass} role="dialog" aria-modal="true">
+      <div
+        className={innerClass}
+        style={shakeStyle}
+        role="dialog"
+        aria-modal="true"
+      >
         {isActionSheet
           ? renderActionSheet()
           : isAlert

@@ -121,7 +121,9 @@ export default function TicketsScreen({
                       ? "text-green-600 p-2 rounded-full"
                       : "text-red-500 p-2 rounded-full hover:bg-red-100/60 active:scale-95"
                   }
-                  aria-label={confirmedTickets?.[i] ? "Confirmed" : "Confirm ticket"}
+                  aria-label={
+                    confirmedTickets?.[i] ? "Confirmed" : "Confirm ticket"
+                  }
                 >
                   <svg
                     width="20"

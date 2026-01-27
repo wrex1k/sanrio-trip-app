@@ -118,14 +118,19 @@ export default function useGlobalSwipe(nav: any) {
         if (Math.abs(dx) > 8 && Math.abs(dx) > dy * 1.2) {
           // For settings and tickets only allow promotion on rightward swipes
           const currentScreen = getCurrentScreen();
-          if ((top?.name === "settings" || currentScreen === "tickets") && dx <= 0) {
+          if (
+            (top?.name === "settings" || currentScreen === "tickets") &&
+            dx <= 0
+          ) {
             return;
           }
           tracking = true;
           // If promoted from maybeTrack while settings is top or we're on gallery,
           // treat as startedFromEdge so the swipe can complete.
           startedFromEdge =
-            top?.name === "settings" || currentScreen === "gallery" || currentScreen === "tickets";
+            top?.name === "settings" ||
+            currentScreen === "gallery" ||
+            currentScreen === "tickets";
           maybeTrack = false;
           setSwipeAnimating(false);
           setSwipeActive(true);

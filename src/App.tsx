@@ -12,6 +12,7 @@ import TicketsScreen from "./components/TicketsScreen";
 import Dock from "./components/Dock";
 import Toast from "./components/Toast";
 import NavigationProvider, { useNavigation } from "./navigation/navigation";
+import { ModalProvider, useModal } from "./contexts/ModalContext";
 import useGlobalSwipe from "./utils/useGlobalSwipe";
 import {
   AppState,
@@ -54,7 +55,9 @@ function loadState(): AppState {
 export default function App() {
   return (
     <NavigationProvider>
-      <AppInner />
+      <ModalProvider>
+        <AppInner />
+      </ModalProvider>
     </NavigationProvider>
   );
 }
@@ -191,6 +194,7 @@ type Screen = "home" | "gallery" | "checkout" | "memories" | "tickets";
 function AppInner() {
   const [state, setState] = useState<AppState>(() => loadState());
   const nav = useNavigation();
+  const modal = useModal();
   const [screen, setScreen] = useState<Screen>("home");
 
   const [resetPw, setResetPw] = useState("");
@@ -204,10 +208,7 @@ function AppInner() {
 
   const [isMobile, setIsMobile] = useState<boolean>(() => isPhoneWidth());
 
-  const [pwFor, setPwFor] = useState<UnlockKey | null>(null);
-  const [pwValue, setPwValue] = useState("");
-  const [pwStatus, setPwStatus] = useState<"idle" | "ok" | "bad">("idle");
-  const [shake, setShake] = useState(false);
+  // password flow is handled by ModalProvider via useModal
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [photos, setPhotos] = useState<PhotoRecord[]>([]);
@@ -400,62 +401,42 @@ function AppInner() {
     return () => window.clearInterval(t);
   }, []);
 
-  const openPasswordFor = (key: UnlockKey) => {
-    setPwFor(key);
-    setPwValue("");
-    setPwStatus("idle");
-    setShake(false);
-    nav.open("pw", { for: key }, "block");
+    modal.openPassword({
+      title: key ? `Unlock ${key}` : "Enter password",
+      for: key,
+      placeholder: "Password",
+      validate: (val: string) => {
+        const v = normalizePass(val);
+        if (key === "camera" || key === "gallery") {
+          return v === normalizePass(CAMERA_PIN);
+        }
+        return TEXT_PASS.includes(v);
+      },
+      onSuccess: async () => {
+        if (key === "camera" || key === "gallery") {
+          unlock("camera");
+          unlock("gallery");
+        } else if (key === "checkIn") {
+          unlock("checkIn");
+          try {
+            doCheckIn();
+          } catch {}
+        } else if (key === "checkOut") {
+          unlock("checkOut");
+        } else if (key === "memories") {
+          unlock("memories");
+        } else if (key === "export") {
+          unlock("export");
+        }
+      },
+    });
   };
 
   const unlock = (key: UnlockKey) => {
     setState((s) => ({ ...s, unlocked: { ...s.unlocked, [key]: true } }));
   };
 
-  const handlePasswordOK = () => {
-    if (!pwFor) return;
-
-    const v = normalizePass(pwValue);
-    let ok = false;
-
-    if (pwFor === "camera" || pwFor === "gallery") {
-      ok = v === normalizePass(CAMERA_PIN);
-    } else {
-      ok = TEXT_PASS.includes(v);
-    }
-
-    if (!ok) {
-      setPwStatus("bad");
-      setShake(true);
-      haptic();
-      window.setTimeout(() => setShake(false), 450);
-      return;
-    }
-
-    setPwStatus("ok");
-
-    if (pwFor === "camera" || pwFor === "gallery") {
-      unlock("camera");
-      unlock("gallery");
-    } else if (pwFor === "checkIn") {
-      unlock("checkIn");
-      try {
-        doCheckIn();
-      } catch {}
-    } else if (pwFor === "checkOut") {
-      unlock("checkOut");
-    } else if (pwFor === "memories") {
-      unlock("memories");
-    } else if (pwFor === "export") {
-      unlock("export");
-    }
-
-    window.setTimeout(() => {
-      nav.closeTop();
-      setPwValue("");
-      setPwStatus("idle");
-    }, 450);
-  };
+  
 
   const tapIcon = (key: UnlockKey) => {
     if (memoryMode && key !== "memories" && key !== "export") return;
@@ -516,15 +497,11 @@ function AppInner() {
       return;
     }
     if (key === "checkOut") {
-      nav.open(
-        "confirm",
-        {
-          title: "Confirm action",
-          text: "Save check-out now?",
-          onConfirm: () => doCheckOut(),
-        },
-        "block",
-      );
+      modal.openConfirm({
+        title: "Confirm action",
+        text: "Save check-out now?",
+        onConfirm: () => doCheckOut(),
+      });
       return;
     }
     if (key === "memories") {
@@ -596,54 +573,7 @@ function AppInner() {
     nav.open("photoPreview", { id, blobUrl: url }, "delegate");
   };
 
-  const closePreview = () => {
-    // close preview layer via navigation
-    nav.closeTop();
-  };
-
-  const deletePhoto = async (id: string) => {
-    await idbDeletePhoto(id);
-    setState((s) => ({
-      ...s,
-      tripEvents: s.tripEvents.filter(
-        (e) => !(e.type === "photo" && e.photoId === id),
-      ),
-    }));
-
-    // Remove from photos and revoke blob URL
-    setPhotos((p) => p.filter((x) => x.id !== id));
-    const url = photoBlobUrls.get(id);
-    if (url) {
-      URL.revokeObjectURL(url);
-      setPhotoBlobUrls((urls) => {
-        const newMap = new Map(urls);
-        newMap.delete(id);
-        return newMap;
-      });
-    }
-
-    showToast("Deleted");
-    closePreview();
-  };
-
-  const setPhotoNote = (photoId: string, note: string) => {
-    setState((s) => ({
-      ...s,
-      photoNotes: { ...s.photoNotes, [photoId]: note },
-    }));
-  };
-
-  const openExportConfirm = () => {
-    nav.open(
-      "confirm",
-      {
-        title: "Download photos",
-        text: "Download all photos from the birthday trip?",
-        onConfirm: () => exportZip(),
-      },
-      "block",
-    );
-  };
+  
 
   const exportZip = async () => {
     const all = await idbGetAllPhotos();
@@ -868,31 +798,27 @@ function AppInner() {
                     }
                     confirmedTickets={state.confirmedTickets}
                     onConfirmTicket={(idx: number) =>
-                      nav.open(
-                        "confirm",
-                        {
-                          title: "Confirm ticket",
-                          text: "Are you sure you want to confirm this ticket?",
-                          onConfirm: () => {
-                            setState((s) => ({
-                              ...s,
-                              confirmedTickets: {
-                                ...(s.confirmedTickets || {}),
-                                [idx]: true,
-                              },
-                            }));
-                            try {
-                              window.dispatchEvent(
-                                new CustomEvent("ticketConfirmed", {
-                                  detail: { id: `ticket:${idx}` },
-                                }),
-                              );
-                            } catch {}
-                            showToast("Ticket confirmed");
-                          },
+                      modal.openConfirm({
+                        title: "Confirm ticket",
+                        text: "Are you sure you want to confirm this ticket?",
+                        onConfirm: () => {
+                          setState((s) => ({
+                            ...s,
+                            confirmedTickets: {
+                              ...(s.confirmedTickets || {}),
+                              [idx]: true,
+                            },
+                          }));
+                          try {
+                            window.dispatchEvent(
+                              new CustomEvent("ticketConfirmed", {
+                                detail: { id: `ticket:${idx}` },
+                              }),
+                            );
+                          } catch {}
+                          showToast("Ticket confirmed");
                         },
-                        "block",
-                      )
+                      })
                     }
                   />
                 )}
@@ -982,7 +908,10 @@ function AppInner() {
                               setResetStatus("ok");
                               localStorage.removeItem(LS_KEY);
                               await clearAllPhotos();
-                              setState({ ...defaultState, confirmedTickets: {} });
+                              setState({
+                                ...defaultState,
+                                confirmedTickets: {},
+                              });
                               showToast("App reset");
                               return true;
                             },
@@ -1014,56 +943,7 @@ function AppInner() {
                         </div>
                       </BlurModal>
                     );
-                  case "pw":
-                    return (
-                      <BlurModal
-                        key={layer.id}
-                        open={true}
-                        title={
-                          layer?.props?.for
-                            ? `Unlock ${layer.props.for}`
-                            : "Enter password"
-                        }
-                        onClose={() => nav.closeTop()}
-                        variant="alert"
-                        shake={shake}
-                        buttons={[
-                          {
-                            label: "Cancel",
-                            role: "cancel",
-                            onPress: () => nav.closeTop(),
-                          },
-                          {
-                            label: "OK",
-                            role: "default",
-                            onPress: () => handlePasswordOK(),
-                          },
-                        ]}
-                      >
-                        <div className={classNames("transition")}>
-                          <input
-                            value={pwValue}
-                            onChange={(e) => setPwValue(e.target.value)}
-                            className="w-full rounded-xl px-4 py-3 bg-zinc-100 text-base outline-none focus:bg-zinc-200/50 transition"
-                            placeholder="Password"
-                            type={
-                              pwFor === "checkIn" || pwFor === "camera"
-                                ? "text"
-                                : "password"
-                            }
-                            inputMode="text"
-                            autoCapitalize="none"
-                            autoComplete="off"
-                            spellCheck={false}
-                          />
-                          {pwStatus === "bad" && (
-                            <div className="mt-2 text-[13px] text-red-500 text-center">
-                              Access Denied
-                            </div>
-                          )}
-                        </div>
-                      </BlurModal>
-                    );
+                  
                   case "photoPreview":
                     return (
                       <PhotoPreview
