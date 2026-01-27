@@ -15,6 +15,9 @@ export default function HomeScreen({
   onGoMemories,
   onGoSettings,
   onGoTickets,
+  onOpenEditor,
+  onOpenSidequest,
+  sidequestUnlocked,
   stopWidget,
   widgetIndex,
   setWidgetIndex,
@@ -28,6 +31,9 @@ export default function HomeScreen({
   onGoMemories: () => void;
   onGoSettings: () => void;
   onGoTickets?: () => void;
+  onOpenEditor?: () => void;
+  onOpenSidequest?: () => void;
+  sidequestUnlocked?: boolean;
   stopWidget?: boolean;
   widgetIndex?: number;
   setWidgetIndex?: React.Dispatch<React.SetStateAction<number>>;
@@ -37,6 +43,9 @@ export default function HomeScreen({
     icons: {
       camera: "/assets/icons/Camera.png",
       gallery: "/assets/icons/Photos.png",
+      editor: "/assets/icons/Editor.png",
+      sidequest: "/assets/icons/Magnifier.png",
+      game: "/assets/icons/Game.png",
       tickets: "/assets/icons/Tickets.png",
       checkIn: "/assets/icons/Calendar.png",
       checkOut: "/assets/icons/Clock.png",
@@ -47,13 +56,16 @@ export default function HomeScreen({
   };
 
   const icons: Array<{
-    key: UnlockKey | "settings" | "tickets";
+    key: UnlockKey | "settings" | "tickets" | "game" | "editor" | "sidequest";
     label: string;
     isSettings?: boolean;
   }> = [
     { key: "camera", label: "Camera" },
     { key: "gallery", label: "Gallery" },
     { key: "tickets", label: "Tickets" },
+    { key: "sidequest", label: "Sidequest" },
+    { key: "game", label: "Racing" },
+    { key: "editor", label: "Editor" },
     { key: "checkIn", label: "Check-in" },
     { key: "checkOut", label: "Check-out" },
     { key: "memories", label: "Memories" },
@@ -111,7 +123,7 @@ export default function HomeScreen({
                     />
                   </div>
                 </div>
-                <div className="text-[12px] text-zinc-900/80 font-medium">
+                <div className="text-sm text-zinc-900/80 font-medium">
                   {it.label}
                 </div>
               </button>
@@ -134,7 +146,94 @@ export default function HomeScreen({
                     />
                   </div>
                 </div>
-                <div className="text-[12px] text-zinc-900/80 font-medium">
+                <div className="text-sm text-zinc-900/80 font-medium">
+                  {it.label}
+                </div>
+              </button>
+            );
+          }
+
+          if ((it.key as string) === "game") {
+            return (
+              <button
+                key={String(it.key)}
+                className="flex flex-col items-center gap-2 active:scale-[0.98] transition"
+                onClick={() => {
+                  // Open Shortcut (runs a Shortcut named "app")
+                  const scheme = "shortcuts://run-shortcut?name=app";
+
+                  try {
+                    window.location.href = scheme;
+                  } catch {
+                    try {
+                      window.open(scheme, "_blank");
+                    } catch {}
+                  }
+                }}
+              >
+                <div className="relative">
+                  <div className="w-[64px] h-[64px] rounded-[18px] shadow-2xl bg-white/45 backdrop-blur overflow-hidden">
+                    <img
+                      src={ASSETS.icons.game}
+                      alt="Hello Kitty Racing Adventures"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+                <div className="text-sm text-zinc-900/80 font-medium">
+                  {it.label}
+                </div>
+              </button>
+            );
+          }
+
+          if ((it.key as string) === "sidequest") {
+            return (
+              <button
+                key={String(it.key)}
+                className="flex flex-col items-center gap-2 active:scale-[0.98] transition"
+                onClick={() => {
+                  if (onOpenSidequest) onOpenSidequest();
+                }}
+              >
+                <div className="relative">
+                  <div className="w-[64px] h-[64px] rounded-[18px] shadow-2xl bg-white/45 backdrop-blur overflow-hidden">
+                    <img
+                      src={ASSETS.icons.sidequest}
+                      alt="Sidequest"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  {!sidequestUnlocked && (
+                    <div className="absolute inset-0 rounded-[18px] bg-black/20 flex items-center justify-center">
+                      <LockGlyph />
+                    </div>
+                  )}
+                </div>
+                <div className="text-sm text-zinc-900/80 font-medium">
+                  {it.label}
+                </div>
+              </button>
+            );
+          }
+
+          if ((it.key as string) === "editor") {
+            return (
+              <button
+                key={String(it.key)}
+                className="flex flex-col items-center gap-2 active:scale-[0.98] transition"
+                onClick={() => onOpenEditor && onOpenEditor()}
+              >
+                <div className="relative">
+                  <div className="w-[64px] h-[64px] rounded-[18px] shadow-2xl bg-white/45 backdrop-blur overflow-hidden">
+                    <img
+                      src={ASSETS.icons.editor}
+                      alt="Editor"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+                <div className="text-sm text-zinc-900/80 font-medium">
                   {it.label}
                 </div>
               </button>
@@ -176,7 +275,7 @@ export default function HomeScreen({
                   </div>
                 )}
               </div>
-              <div className="text-[12px] text-zinc-900/80 font-medium">
+              <div className="text-sm text-zinc-900/80 font-medium">
                 {it.label}
               </div>
             </button>

@@ -5,6 +5,8 @@ import BlurModal from "./components/BlurModal";
 import SettingsScreen from "./components/SettingsScreen";
 // ...existing code...
 import MemoriesScreen from "./components/MemoriesScreen";
+import EditorView from "./components/EditorView";
+import SidequestView from "./components/SidequestView";
 import PhotoPreview from "./components/PhotoPreview";
 import GalleryScreen from "./components/GalleryScreen";
 import HomeScreen from "./components/HomeScreen";
@@ -32,8 +34,12 @@ const defaultState: AppState = {
     gallery: false,
     checkIn: false,
     checkOut: false,
+    sidequest: false,
     memories: false,
     export: false,
+    tickets: true,
+    settings: false,
+    game: false,
   },
   checkInAt: null,
   checkOutAt: null,
@@ -45,7 +51,24 @@ const defaultState: AppState = {
 function loadState(): AppState {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) return JSON.parse(raw) as AppState;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Partial<AppState>;
+        // Merge top-level keys with defaults, and merge `unlocked` specifically
+        return {
+          ...defaultState,
+          ...parsed,
+          unlocked: {
+            ...defaultState.unlocked,
+            ...(parsed.unlocked || {}),
+            // Ensure tickets are unlocked by default regardless of older saved state
+            tickets: true,
+          },
+        } as AppState;
+      } catch {
+        return defaultState;
+      }
+    }
     return defaultState;
   } catch {
     return defaultState;
@@ -130,6 +153,9 @@ function normalizePass(s: string) {
 }
 
 const CAMERA_PIN = "1234";
+const CAMERA_PIN_real = "20040260129";
+const SIDEQUESTS_PIN = "iPaw OS";
+const CHECKIN_PIN = "my melody";
 const RESET_PASS = "resetapp";
 const TEXT_PASS = ["open", "unlock"];
 
@@ -183,13 +209,20 @@ const ASSETS = {
     gallery: "/assets/icons/Photos.png",
     checkIn: "/assets/icons/Calendar.png",
     checkOut: "/assets/icons/Clock.png",
+    sidequest: "/assets/icons/Magnifier.png",
     memories: "/assets/icons/Notes.png",
     export: "/assets/icons/Files.png",
     settings: "/assets/icons/Settings.png",
   } as Record<string, string>,
 };
 
-type Screen = "home" | "gallery" | "checkout" | "memories" | "tickets";
+type Screen =
+  | "home"
+  | "gallery"
+  | "checkout"
+  | "memories"
+  | "tickets"
+  | "sidequest";
 
 function AppInner() {
   const [state, setState] = useState<AppState>(() => loadState());
@@ -204,6 +237,7 @@ function AppInner() {
   const [toast, setToast] = useState<{ text: string; offset?: number } | null>(
     null,
   );
+  // Sidequest unlock is persisted in `state.unlocked.sidequest` — no local state needed
   const toastTimer = useRef<number | null>(null);
 
   const [isMobile, setIsMobile] = useState<boolean>(() => isPhoneWidth());
@@ -215,9 +249,6 @@ function AppInner() {
   const [photoBlobUrls, setPhotoBlobUrls] = useState<Map<string, string>>(
     new Map(),
   );
-  // preview is now represented as a navigation layer 'photoPreview'
-  const [userName, setUserName] = useState<string>("🌸 Karinka Kittynkova");
-  const [userEmail, setUserEmail] = useState<string>("kittynka@example.com");
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [stopWidget, setStopWidget] = useState<boolean>(() => {
     try {
@@ -401,6 +432,7 @@ function AppInner() {
     return () => window.clearInterval(t);
   }, []);
 
+  const openPasswordFor = (key: UnlockKey) => {
     modal.openPassword({
       title: key ? `Unlock ${key}` : "Enter password",
       for: key,
@@ -409,6 +441,12 @@ function AppInner() {
         const v = normalizePass(val);
         if (key === "camera" || key === "gallery") {
           return v === normalizePass(CAMERA_PIN);
+        }
+        if (key === "checkIn") {
+          // Accept input regardless of case and spaces (e.g. "my melody", "MyMelody", " my melody ")
+          const normInput = v.replace(/\s+/g, "");
+          const normTarget = normalizePass(CHECKIN_PIN).replace(/\s+/g, "");
+          return normInput === normTarget;
         }
         return TEXT_PASS.includes(v);
       },
@@ -436,19 +474,25 @@ function AppInner() {
     setState((s) => ({ ...s, unlocked: { ...s.unlocked, [key]: true } }));
   };
 
-  
-
   const tapIcon = (key: UnlockKey) => {
-    if (memoryMode && key !== "memories" && key !== "export") return;
+    const k = key as UnlockKey;
+    if (
+      memoryMode &&
+      String(k) !== "memories" &&
+      String(k) !== "export" &&
+      String(k) !== "tickets" &&
+      String(k) !== "settings"
+    )
+      return;
 
     if (
-      (key === "checkIn" && state.checkInAt) ||
-      (key === "checkOut" && state.checkOutAt)
+      (k === "checkIn" && state.checkInAt) ||
+      (k === "checkOut" && state.checkOutAt)
     ) {
       return;
     }
 
-    if (key === "memories" || key === "export") {
+    if (String(k) === "memories" || String(k) === "export") {
       if (!state.checkOutAt) {
         showToast({
           text: "Locked until check-out",
@@ -457,46 +501,56 @@ function AppInner() {
         });
         return;
       }
-      if (key === "memories") {
+      if (String(k) === "memories") {
         nav.navigate("memories");
         return;
       }
-      if (key === "export") {
+      if (String(k) === "export") {
         openExportConfirm();
         return;
       }
     }
 
-    if (key === "checkOut" && !state.checkInAt) {
+    if (k === "tickets") {
+      nav.navigate("tickets");
+      return;
+    }
+
+    if (k === "settings") {
+      nav.open("settings", undefined, "close");
+      return;
+    }
+
+    if (k === "checkOut" && !state.checkInAt) {
       showToast({ text: "Locked until check-in", duration: 3500, offset: 150 });
       return;
     }
 
-    if (key === "gallery" && !state.unlocked.gallery) {
+    if (k === "gallery" && !state.unlocked.gallery) {
       showToast({ text: "Unlock camera first", duration: 3000, offset: 150 });
       return;
     }
 
-    const isUnlocked = state.unlocked[key];
+    const isUnlocked = state.unlocked[k];
 
     if (!isUnlocked) {
-      openPasswordFor(key);
+      openPasswordFor(k);
       return;
     }
 
-    if (key === "camera") {
+    if (k === "camera") {
       fileInputRef.current?.click();
       return;
     }
-    if (key === "gallery") {
+    if (k === "gallery") {
       nav.navigate("gallery");
       return;
     }
-    if (key === "checkIn") {
+    if (k === "checkIn") {
       openPasswordFor("checkIn");
       return;
     }
-    if (key === "checkOut") {
+    if (k === "checkOut") {
       modal.openConfirm({
         title: "Confirm action",
         text: "Save check-out now?",
@@ -504,11 +558,11 @@ function AppInner() {
       });
       return;
     }
-    if (key === "memories") {
+    if (k === "memories") {
       nav.navigate("memories");
       return;
     }
-    if (key === "export") {
+    if (k === "export") {
       openExportConfirm();
       return;
     }
@@ -537,6 +591,7 @@ function AppInner() {
         export: true,
         checkIn: false,
         checkOut: false,
+        tickets: false,
       },
       tripEvents: [...s.tripEvents, { type: "checkout", at }],
     }));
@@ -573,7 +628,42 @@ function AppInner() {
     nav.open("photoPreview", { id, blobUrl: url }, "delegate");
   };
 
-  
+  // Handle uploads coming from GalleryScreen
+  useEffect(() => {
+    const handler = async (e: any) => {
+      try {
+        const files: File[] = Array.from(e.detail || []);
+        if (!files.length) return;
+        const saved: string[] = [];
+        for (const file of files) {
+          const at = Date.now();
+          const id = `${at}_${Math.random().toString(16).slice(2)}`;
+          const blob = file.slice(0, file.size, file.type || "image/jpeg");
+          const rec = { id, at, blob } as PhotoRecord;
+          await idbPutPhoto(rec);
+          setState((s) => ({
+            ...s,
+            tripEvents: [...s.tripEvents, { type: "photo", at, photoId: id }],
+          }));
+          setPhotos((p) => [rec, ...p]);
+          const url = URL.createObjectURL(blob);
+          setPhotoBlobUrls((urls) => new Map(urls).set(id, url));
+          saved.push(id);
+        }
+        showToast(`${saved.length} photo(s) uploaded`);
+      } catch (err) {
+        console.error(err);
+        showToast("Upload failed");
+      }
+    };
+
+    window.addEventListener("galleryUploadFiles", handler as EventListener);
+    return () =>
+      window.removeEventListener(
+        "galleryUploadFiles",
+        handler as EventListener,
+      );
+  }, [setPhotos, photoBlobUrls]);
 
   const exportZip = async () => {
     const all = await idbGetAllPhotos();
@@ -596,6 +686,45 @@ function AppInner() {
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 2000);
     showToast("Download started");
+  };
+
+  const openExportConfirm = () => {
+    modal.openConfirm({
+      title: "Download photos",
+      text: "Download all photos from the birthday trip?",
+      onConfirm: () => exportZip(),
+    });
+  };
+
+  const deletePhoto = async (id: string) => {
+    await idbDeletePhoto(id);
+    setState((s) => ({
+      ...s,
+      tripEvents: s.tripEvents.filter(
+        (e) => !(e.type === "photo" && e.photoId === id),
+      ),
+    }));
+
+    setPhotos((p) => p.filter((x) => x.id !== id));
+    const url = photoBlobUrls.get(id);
+    if (url) {
+      URL.revokeObjectURL(url);
+      setPhotoBlobUrls((urls) => {
+        const newMap = new Map(urls);
+        newMap.delete(id);
+        return newMap;
+      });
+    }
+
+    showToast("Deleted");
+    nav.closeTop();
+  };
+
+  const setPhotoNote = (photoId: string, note: string) => {
+    setState((s) => ({
+      ...s,
+      photoNotes: { ...s.photoNotes, [photoId]: note },
+    }));
   };
 
   const clearAllPhotos = async () => {
@@ -697,8 +826,9 @@ function AppInner() {
 
   const contentStyle: React.CSSProperties = (() => {
     const topLayer = nav.state.stack[nav.state.stack.length - 1] || null;
-    // When settings sheet is open, move the sheet itself instead of the background
-    if (topLayer?.name === "settings") return {};
+    // When a sheet/overlay is open (settings/editor/etc.), move the sheet itself instead of the background
+    if (topLayer?.name === "settings" || topLayer?.kind === "overlay")
+      return {};
     if (!swipeActive && !swipeAnimating) return {};
     const w = typeof window !== "undefined" ? window.innerWidth : 375;
     const progress = Math.min(1, swipeDx / w);
@@ -762,6 +892,33 @@ function AppInner() {
                       nav.open("settings", undefined, "close")
                     }
                     onGoTickets={() => nav.navigate("tickets")}
+                    onOpenEditor={() => nav.open("editor", undefined, "close")}
+                    onOpenSidequest={() => {
+                      // If sidequest is already unlocked, open directly
+                      if (state.unlocked?.sidequest) {
+                        nav.open("sidequest", undefined, "close");
+                        return;
+                      }
+
+                      // Protect Sidequest with a password. Accepts variants like "iPaw OS" / "ipawos" (case-insensitive, spaces ignored).
+                      modal.openPassword({
+                        title: "Unlock Sidequest",
+                        placeholder: "Password",
+                        validate: (val: string) => {
+                          const norm = normalizePass(val).replace(/\s+/g, "");
+                          const target = normalizePass(SIDEQUESTS_PIN).replace(/\s+/g, "");
+                          return norm === target;
+                        },
+                        onSuccess: async () => {
+                          setState((s) => ({
+                            ...s,
+                            unlocked: { ...(s.unlocked || {}), sidequest: true },
+                          }));
+                          nav.open("sidequest", undefined, "close");
+                        },
+                      });
+                    }}
+                    sidequestUnlocked={!!state.unlocked?.sidequest}
                     stopWidget={stopWidget}
                     widgetIndex={widgetIndex}
                     setWidgetIndex={setWidgetIndex}
@@ -802,12 +959,21 @@ function AppInner() {
                         title: "Confirm ticket",
                         text: "Are you sure you want to confirm this ticket?",
                         onConfirm: () => {
+                          const at = Date.now();
                           setState((s) => ({
                             ...s,
                             confirmedTickets: {
                               ...(s.confirmedTickets || {}),
                               [idx]: true,
                             },
+                            tripEvents: [
+                              ...s.tripEvents,
+                              {
+                                type: "arrival",
+                                at,
+                                note: `Ticket #${idx} confirmed`,
+                              },
+                            ],
                           }));
                           try {
                             window.dispatchEvent(
@@ -822,26 +988,36 @@ function AppInner() {
                     }
                   />
                 )}
+                {/* Editor is presented as an overlay like Settings */}
               </>
             );
           })()}
         </div>
 
-        {createPortal(
-          <Dock
-            memoryMode={memoryMode}
-            unlocked={state.unlocked}
-            onTap={(k) => tapIcon(k)}
-            active={
-              nav.state.stack
-                .slice()
-                .reverse()
-                .find((s) => s.kind === "screen")?.name || "home"
-            }
-            onHome={() => nav.navigate("home")}
-          />,
-          document.body,
-        )}
+        {(() => {
+          const hasOverlay = nav.state.stack.some((s) => s.kind === "overlay");
+          return createPortal(
+            <div
+              className={
+                hasOverlay ? "pointer-events-none" : "pointer-events-auto"
+              }
+            >
+              <Dock
+                memoryMode={memoryMode}
+                unlocked={state.unlocked}
+                onTap={(k) => tapIcon(k)}
+                active={
+                  nav.state.stack
+                    .slice()
+                    .reverse()
+                    .find((s) => s.kind === "screen")?.name || "home"
+                }
+                onHome={() => nav.navigate("home")}
+              />
+            </div>,
+            document.body,
+          );
+        })()}
 
         {createPortal(
           <div>
@@ -910,6 +1086,11 @@ function AppInner() {
                               await clearAllPhotos();
                               setState({
                                 ...defaultState,
+                                // ensure tickets are returned to an unconfirmed, usable state
+                                unlocked: {
+                                  ...(defaultState.unlocked || {}),
+                                  tickets: true,
+                                },
                                 confirmedTickets: {},
                               });
                               showToast("App reset");
@@ -943,7 +1124,10 @@ function AppInner() {
                         </div>
                       </BlurModal>
                     );
-                  
+
+                  case "editor":
+                    return <EditorView key={layer.id} />;
+
                   case "photoPreview":
                     return (
                       <PhotoPreview
@@ -969,11 +1153,16 @@ function AppInner() {
                             console.warn(`Blob URL not found for photo ${id}`);
                             return;
                           }
-                          nav.open(
-                            "photoPreview",
-                            { id, blobUrl: url },
-                            "delegate",
-                          );
+                          // Replace the top overlay instead of opening a new one
+                          nav.replaceTop({
+                            id: `overlay:photoPreview:${Math.random()
+                              .toString(16)
+                              .slice(2)}`,
+                            kind: "overlay",
+                            name: "photoPreview",
+                            props: { id, blobUrl: url, kind: "photo" },
+                            policy: "delegate",
+                          });
                         }}
                         formatTS={formatTS}
                       />
@@ -1012,6 +1201,28 @@ function AppInner() {
                       >
                         <div>Add moment UI</div>
                       </BlurModal>
+                    );
+                  case "sidequest":
+                    return (
+                      <SidequestView
+                        key={layer.id}
+                        onComplete={(desc: string) => {
+                          const at = Date.now();
+                          setState((s) => ({
+                            ...s,
+                            tripEvents: [
+                              ...s.tripEvents,
+                              {
+                                type: "arrival",
+                                at,
+                                note: `Sidequest: ${desc}`,
+                              },
+                            ],
+                          }));
+                          showToast("Sidequest completed");
+                          nav.closeTop();
+                        }}
+                      />
                     );
                   default:
                     return null;

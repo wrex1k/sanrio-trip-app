@@ -83,8 +83,37 @@ export default function useGlobalSwipe(nav: any) {
         return;
       }
 
+      if (
+        top?.name === "editor" ||
+        top?.name === "sidequest" ||
+        currentScreen === "editor" ||
+        currentScreen === "sidequest"
+      ) {
+        tracking = startX <= EDGE;
+        startedFromEdge = tracking;
+        maybeTrack = true;
+        if (tracking) {
+          setSwipeAnimating(false);
+          setSwipeActive(true);
+        }
+        return;
+      }
+
       if (currentScreen === "gallery") {
         // Allow promotion from center (maybeTrack=true) so back-swipe can start away from edge
+        tracking = startX <= EDGE;
+        startedFromEdge = tracking;
+        maybeTrack = true;
+        if (tracking) {
+          setSwipeAnimating(false);
+          setSwipeActive(true);
+        }
+        return;
+      }
+
+      // If there's an overlay on top (settings/editor/etc.), only allow
+      // left-edge swipes to start (so overlays close only via back swipe).
+      if (top && top.kind === "overlay") {
         tracking = startX <= EDGE;
         startedFromEdge = tracking;
         maybeTrack = true;
@@ -130,7 +159,9 @@ export default function useGlobalSwipe(nav: any) {
           startedFromEdge =
             top?.name === "settings" ||
             currentScreen === "gallery" ||
-            currentScreen === "tickets";
+            currentScreen === "tickets" ||
+            top?.name === "editor" ||
+            top?.name === "sidequest";
           maybeTrack = false;
           setSwipeAnimating(false);
           setSwipeActive(true);
@@ -154,7 +185,9 @@ export default function useGlobalSwipe(nav: any) {
       if (
         top?.name === "settings" ||
         currentScreen === "gallery" ||
-        currentScreen === "tickets"
+        currentScreen === "tickets" ||
+        top?.name === "editor" ||
+        top?.name === "sidequest"
       ) {
         if (dx < 0) {
           e.preventDefault();
@@ -227,6 +260,32 @@ export default function useGlobalSwipe(nav: any) {
             setSwipeActive(false);
             setSwipeDxImmediate(0);
             nav.navigate("home");
+          }, 220);
+        } else {
+          setSwipeAnimating(true);
+          setSwipeDxImmediate(0);
+          window.setTimeout(() => {
+            setSwipeAnimating(false);
+            setSwipeActive(false);
+          }, 200);
+        }
+        return;
+      }
+
+      if (
+        top?.name === "editor" ||
+        top?.name === "sidequest" ||
+        currentScreen === "editor" ||
+        currentScreen === "sidequest"
+      ) {
+        if (completeRight) {
+          setSwipeAnimating(true);
+          setSwipeDxImmediate(window.innerWidth);
+          window.setTimeout(() => {
+            setSwipeAnimating(false);
+            setSwipeActive(false);
+            setSwipeDxImmediate(0);
+            nav.closeTop();
           }, 220);
         } else {
           setSwipeAnimating(true);

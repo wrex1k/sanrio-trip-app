@@ -23,7 +23,7 @@ function TypeBadge({ type }: { type: TripEvent["type"] }) {
     <div
       className={[
         "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold",
-        "ring-1 shadow-sm backdrop-blur",
+        "ring-1 shadow-sm",
         soft,
       ].join(" ")}
     >
@@ -116,7 +116,7 @@ export default function TimelineCard({
   }, [e.photoId, e.type]);
 
   return (
-    <div className="relative overflow-hidden rounded-[28px] bg-white/70 backdrop-blur shadow-sm ring-1 ring-black/5">
+    <div className="relative overflow-hidden rounded-[28px] bg-white/70 shadow-sm ring-1 ring-black/5">
       {/* subtle top highlight */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-pink-200/25 via-transparent to-rose-200/20" />
       {/* tiny sparkles */}

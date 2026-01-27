@@ -3,8 +3,12 @@ export type UnlockKey =
   | "gallery"
   | "checkIn"
   | "checkOut"
+  | "sidequest"
   | "memories"
-  | "export";
+  | "export"
+  | "tickets"
+  | "settings"
+  | "game";
 
 export type TripEventType = "checkin" | "photo" | "arrival" | "checkout";
 
@@ -41,6 +45,8 @@ export const ASSETS = {
     checkOut: "/assets/icons/Clock.png",
     memories: "/assets/icons/Notes.png",
     export: "/assets/icons/Files.png",
+    tickets: "/assets/icons/Tickets.png",
+    game: "/assets/icons/Game.png",
     settings: "/assets/icons/Settings.png",
   } as Record<string, string>,
 };

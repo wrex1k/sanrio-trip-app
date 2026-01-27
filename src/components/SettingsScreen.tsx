@@ -171,7 +171,7 @@ export default function SettingsScreen({
             >
               <div className="h-14 w-14 rounded-full bg-zinc-700 overflow-hidden flex-shrink-0 ring-1 ring-white/6">
                 <img
-                  src="/assets/widgets/widget.png"
+                  src="/assets/profile/hello_kitty.png"
                   alt="Avatar"
                   className="h-full w-full object-cover"
                 />

@@ -48,7 +48,9 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
     setPwValue("");
     setPwStatus("idle");
     setPwShake(false);
-    setOpen(true);
+
+    // Defer opening to next frame to avoid click/tap event leaking into background
+    requestAnimationFrame(() => setOpen(true));
   };
 
   const openPassword = (o: PasswordOpts) => {
@@ -57,7 +59,8 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
     setPwValue("");
     setPwStatus("idle");
     setPwShake(false);
-    setOpen(true);
+    // Defer opening to next frame to avoid click/tap event leaking into background
+    requestAnimationFrame(() => setOpen(true));
   };
 
   const close = () => {
@@ -81,33 +84,34 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
         },
       ]
     : pwOpts
-    ? [
-        { label: "Cancel", role: "cancel" },
-        {
-          label: "OK",
-          role: "default",
-          onPress: async () => {
-            if (!pwOpts) return;
-            try {
-              const ok = await pwOpts.validate(pwValue);
-              if (!ok) {
-                setPwStatus("bad");
-                if (pwOpts.shakeOnFail !== false) {
-                  setPwShake(true);
-                  try {
-                    if ((navigator as any).vibrate) (navigator as any).vibrate(10);
-                  } catch {}
-                  window.setTimeout(() => setPwShake(false), 450);
+      ? [
+          { label: "Cancel", role: "cancel" },
+          {
+            label: "OK",
+            role: "default",
+            onPress: async () => {
+              if (!pwOpts) return;
+              try {
+                const ok = await pwOpts.validate(pwValue);
+                if (!ok) {
+                  setPwStatus("bad");
+                  if (pwOpts.shakeOnFail !== false) {
+                    setPwShake(true);
+                    try {
+                      if ((navigator as any).vibrate)
+                        (navigator as any).vibrate(10);
+                    } catch {}
+                    window.setTimeout(() => setPwShake(false), 450);
+                  }
+                  return false;
                 }
-                return false;
-              }
-              setPwStatus("ok");
-              await pwOpts.onSuccess?.();
-            } catch {}
+                setPwStatus("ok");
+                await pwOpts.onSuccess?.();
+              } catch {}
+            },
           },
-        },
-      ]
-    : [];
+        ]
+      : [];
 
   return (
     <ModalCtx.Provider value={ctx}>
@@ -118,7 +122,7 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
         variant={(opts?.variant as any) || (pwOpts ? "alert" : "alert")}
         onClose={() => close()}
         buttons={buttons}
-        zIndex={(opts?.zIndex || pwOpts?.zIndex) || "z-60"}
+        zIndex={opts?.zIndex || pwOpts?.zIndex || "z-60"}
         shake={!!opts?.shake || !!pwShake}
       >
         {opts ? (

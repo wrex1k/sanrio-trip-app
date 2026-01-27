@@ -64,7 +64,8 @@ export default function BlurModal({
 
   // iOS-ish dark “vibrancy” panel
   const surface = "bg-zinc-600/55 backdrop-blur-[26px] backdrop-saturate-150";
-  const sep = "bg-white/12";
+  // Use a slightly stronger divider so it reads on blurred backgrounds
+  const sep = "bg-white/20";
 
   // iOS row sizing
   const rowBtn =
@@ -157,8 +158,12 @@ export default function BlurModal({
       const right = btns[1];
 
       return (
-        <div>
+        <div className="relative">
           <div className={`h-px ${sep}`} />
+
+          {/* vertical connector removed: use the horizontal divider and the
+              in-row vertical divider between buttons (w-px) only. */}
+
           <div className="flex">
             <button
               disabled={left.disabled}
@@ -392,31 +397,70 @@ export default function BlurModal({
         </div>
       ) : null}
       <div className={title ? "mt-3" : ""}>{children}</div>
-
       {normalizedButtons.length ? (
-        <div className="mt-4 space-y-2">
-          {normalizedButtons.map((b, i) => (
-            <React.Fragment key={i}>
+        <div className="mt-4">
+          {/* horizontal divider between content and buttons */}
+          <div className={`h-px ${sep}`} />
+
+          {/* If there are exactly two actions, render them side-by-side with a vertical divider */}
+          {normalizedButtons.length === 2 ? (
+            <div className="flex">
               <button
-                disabled={b.disabled}
-                data-testid={b.testID}
+                disabled={normalizedButtons[0].disabled}
+                data-testid={normalizedButtons[0].testID}
                 onClick={async () => {
-                  const r = await b.onPress?.();
+                  const r = await normalizedButtons[0].onPress?.();
                   if (r === false) return;
                   onClose();
                 }}
-                className={[
-                  rowBtn,
-                  "rounded-[14px]",
-                  "shadow-[0_18px_45px_rgba(0,0,0,0.45)]",
-                  surface,
-                ].join(" ")}
-                style={actionTextStyle(b.role)}
+                className={`${rowBtn} flex-1`}
+                style={actionTextStyle(normalizedButtons[0].role)}
               >
-                {b.label}
+                {normalizedButtons[0].label}
               </button>
-            </React.Fragment>
-          ))}
+
+              <div className={`w-px ${sep}`} />
+
+              <button
+                disabled={normalizedButtons[1].disabled}
+                data-testid={normalizedButtons[1].testID}
+                onClick={async () => {
+                  const r = await normalizedButtons[1].onPress?.();
+                  if (r === false) return;
+                  onClose();
+                }}
+                className={`${rowBtn} flex-1`}
+                style={actionTextStyle(normalizedButtons[1].role)}
+              >
+                {normalizedButtons[1].label}
+              </button>
+            </div>
+          ) : (
+            <div className="mt-2 space-y-2">
+              {normalizedButtons.map((b, i) => (
+                <React.Fragment key={i}>
+                  <button
+                    disabled={b.disabled}
+                    data-testid={b.testID}
+                    onClick={async () => {
+                      const r = await b.onPress?.();
+                      if (r === false) return;
+                      onClose();
+                    }}
+                    className={[
+                      rowBtn,
+                      "rounded-[14px]",
+                      "shadow-[0_18px_45px_rgba(0,0,0,0.45)]",
+                      surface,
+                    ].join(" ")}
+                    style={actionTextStyle(b.role)}
+                  >
+                    {b.label}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
+          )}
         </div>
       ) : null}
     </div>

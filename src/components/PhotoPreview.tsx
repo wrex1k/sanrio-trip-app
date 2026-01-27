@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useModal } from "../contexts/ModalContext";
 
 type PhotoRecord = { id: string; at: number; blob: Blob };
 
@@ -23,6 +24,7 @@ export default function PhotoPreview({
   onChangeNote?: (photoId: string, note: string) => void;
   formatTS: (ts: number) => string;
 }) {
+  const modal = useModal();
   const formatPhotoDate = (timestamp: number) => {
     const photoDate = new Date(timestamp);
     const today = new Date();
@@ -295,7 +297,7 @@ export default function PhotoPreview({
   return (
     <div
       ref={backgroundRef}
-      className="fixed inset-0 z-40 bg-black/40 backdrop-blur-2xl flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-2xl flex items-center justify-center p-4"
       style={{ pointerEvents: animating ? "none" : "auto" }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
@@ -347,10 +349,28 @@ export default function PhotoPreview({
               className={
                 "text-red-400 px-3 py-1 hover:text-red-300 active:text-red-500 transition-colors"
               }
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
-                deletePhoto(preview.id);
+                modal.openConfirm({
+                  title: "Delete photo",
+                  text: "Are you sure you want to delete this photo?",
+                  onConfirm: async () => {
+                    await deletePhoto(preview.id);
+                  },
+                });
               }}
             >
               Delete
