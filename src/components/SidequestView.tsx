@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState, useEffect } from "react";
 import { useNavigation } from "../navigation/navigation";
 import useGlobalSwipe from "../utils/useGlobalSwipe";
 
@@ -79,8 +79,28 @@ export default function SidequestView({
   const nav = useNavigation();
   const { swipeDx, swipeActive, swipeAnimating } = useGlobalSwipe(nav);
 
-  const [quests, setQuests] = useState<Sidequest[]>(SIDEQUESTS);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const STORAGE_KEY = "sanrio_sidequests_v1";
+
+  const initialData = (() => {
+    try {
+      const raw = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.quests)) {
+          return {
+            quests: parsed.quests as Sidequest[],
+            selectedId:
+              typeof parsed.selectedId === "number" ? parsed.selectedId : null,
+          };
+        }
+      }
+    } catch {}
+    return { quests: SIDEQUESTS, selectedId: null };
+  })();
+
+  const [quests, setQuests] = useState<Sidequest[]>(initialData.quests);
+  const [selectedId, setSelectedId] = useState<number | null>(initialData.selectedId);
+  const [justCompleted, setJustCompleted] = useState<string | null>(null);
 
   const available = useMemo(() => quests.filter((q) => !q.completed), [quests]);
   const selected = quests.find((q) => q.id === selectedId) ?? null;
@@ -98,20 +118,41 @@ export default function SidequestView({
 
   const draw = () => {
     if (available.length === 0) return;
+    // clear recent-completed placeholder when drawing a new quest
+    setJustCompleted(null);
     const random = available[Math.floor(Math.random() * available.length)];
     setSelectedId(random.id);
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ quests, selectedId: random.id }),
+      );
+    } catch {}
   };
+
+  // Persist quests + selected id so drawn quest survives close/refresh
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ quests, selectedId }));
+    } catch {}
+  }, [quests, selectedId]);
 
   const markCompleted = () => {
     if (!selected) return;
-    setQuests((prev) =>
-      prev.map((q) => (q.id === selected.id ? { ...q, completed: true } : q)),
+    const updated = quests.map((q) =>
+      q.id === selected.id ? { ...q, completed: true } : q,
     );
-    // notify parent that a quest was completed
+    // persist immediately so state survives the modal close
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ quests: updated, selectedId: null }));
+    } catch {}
+    setQuests(updated);
+    setSelectedId(null);
+    setJustCompleted(selected.description);
+    // notify parent that a quest was completed (parent will close modal and show toast)
     try {
       if (onComplete) onComplete(selected.description);
     } catch {}
-    setSelectedId(null);
   };
 
   return (
@@ -133,14 +174,14 @@ export default function SidequestView({
             </div>
 
             <div className="mb-6 rounded-xl bg-black/30 backdrop-blur-2xl p-4 text-center">
-              {selected ? (
-                <div className="text-base font-medium">
-                  {selected.description}
+              {justCompleted ? (
+                <div className="text-base font-medium text-emerald-300">
+                  Completed: {justCompleted}
                 </div>
+              ) : selected ? (
+                <div className="text-base font-medium">{selected.description}</div>
               ) : (
-                <div className="text-m text-white/70">
-                  Tap "Draw" to receive a sidequest!
-                </div>
+                <div className="text-m text-white/70">Tap "Draw" to receive a sidequest!</div>
               )}
             </div>
 

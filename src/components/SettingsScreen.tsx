@@ -165,8 +165,8 @@ export default function SettingsScreen({
         >
           {/* Account header */}
           <div className="mx-4 mt-6 mb-4">
-            <button
-              onClick={() => onOpenAccount?.()}
+            <div
+              style={{ touchAction: "pan-y" }}
               className="w-full rounded-[14px] bg-white/6 backdrop-blur-sm p-4 flex items-center gap-4 active:scale-[0.995] transition-shadow shadow-md"
             >
               <div className="h-14 w-14 rounded-full bg-zinc-700 overflow-hidden flex-shrink-0 ring-1 ring-white/6">
@@ -185,7 +185,7 @@ export default function SettingsScreen({
                   Apple Account, iCloud+, and more
                 </div>
               </div>
-            </button>
+            </div>
           </div>
           {/* Groups */}
           <div className="space-y-6">

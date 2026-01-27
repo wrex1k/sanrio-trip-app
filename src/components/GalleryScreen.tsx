@@ -79,7 +79,7 @@ export default function GalleryScreen({
 
       {/* Bottom-centered upload button (hidden in memory mode) */}
       {!memoryMode && (
-        <div className="fixed left-1/2 bottom-28 z-40 -translate-x-1/2">
+        <div className="fixed left-1/2 z-40 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+140px)]">
           <button
             onClick={onChoose}
             className="rounded-md bg-white/80 px-4 py-2 text-sm shadow-md"
