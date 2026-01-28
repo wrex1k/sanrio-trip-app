@@ -26,7 +26,14 @@ function TypeBadge({ e }: { e: TripEvent }) {
       emoji = "🧭";
       soft = "bg-rose-50/80 text-pink-700 ring-pink-200/70";
     } else {
-      label = rawNote || "Moment";
+      // If this arrival is a ticket confirmation, show a short badge
+      // (e.g. "ticket ✨") while keeping the full note text in the
+      // body paragraph below.
+      if (rawNote && /^Ticket\b/.test(rawNote)) {
+        label = "Ticket";
+      } else {
+        label = rawNote || "Moment";
+      }
       emoji = "✨";
       soft = "bg-amber-50/80 text-amber-800 ring-amber-200/70";
     }

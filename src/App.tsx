@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import JSZip from "jszip";
 import BlurModal from "./components/BlurModal";
 import SettingsScreen from "./components/SettingsScreen";
+import EmailView from "./components/EmailView";
 // ...existing code...
 import MemoriesScreen from "./components/MemoriesScreen";
 import EditorView from "./components/EditorView";
@@ -46,6 +47,7 @@ const defaultState: AppState = {
   tripEvents: [],
   photoNotes: {},
   confirmedTickets: {},
+  emailMessages: [],
 };
 
 function loadState(): AppState {
@@ -225,6 +227,33 @@ type Screen =
 
 function AppInner() {
   const [state, setState] = useState<AppState>(() => loadState());
+  useEffect(() => {
+    const TICKET_TITLES = [
+      "Leopoldov - Šurany",
+      "Šurany - Banská Bystrica",
+      "Banská Bystrica - Brezno",
+    ];
+    setState((s) => {
+      let changed = false;
+      const newEvents = s.tripEvents.map((ev) => {
+        try {
+          if (ev.type === "arrival" && typeof (ev as any).note === "string") {
+            const m = (ev as any).note.match(/^Ticket #(\d+) confirmed$/);
+            if (m) {
+              const idx = parseInt(m[1], 10);
+              const title = TICKET_TITLES[idx];
+              if (title) {
+                changed = true;
+                return { ...ev, note: `"${title}" confirmed` };
+              }
+            }
+          }
+        } catch {}
+        return ev;
+      });
+      return changed ? { ...s, tripEvents: newEvents } : s;
+    });
+  }, []);
   const nav = useNavigation();
   const modal = useModal();
   const [screen, setScreen] = useState<Screen>("home");
@@ -570,12 +599,31 @@ function AppInner() {
   const doCheckIn = () => {
     const at = Date.now();
     nav.closeTop();
+
     setState((s) => ({
       ...s,
       checkInAt: at,
       unlocked: { ...s.unlocked, checkIn: false, checkOut: true },
       tripEvents: [...s.tripEvents, { type: "checkin", at }],
+      emailMessages: [
+        ...(s.emailMessages || []),
+        {
+          id: `email:${at}`,
+          at,
+          subject: "Predmet: Moja maličká, ale dôležitá úloha 💗",
+          body: `Ahojkyyy 🌸
+
+prosím ťa, čaká ťa taká malá-veľká misia ✨  
+treba kúpiť 2-korunkový žreb – a ak by bol ružový, bolo by to úplne najviac dokonalé 🎀💕
+
+Ďakujem tiuuu 🐱💗  
+S láskou a prajem veľa šťastia,
+Mimmy 🌸`,
+          read: false,
+        },
+      ],
     }));
+
     showToast("Check-in saved");
   };
 
@@ -890,6 +938,7 @@ function AppInner() {
                     onGoSettings={() =>
                       nav.open("settings", undefined, "close")
                     }
+                    onGoEmail={() => nav.open("email", undefined, "close")}
                     onGoTickets={() => nav.navigate("tickets")}
                     onOpenEditor={() => nav.open("editor", undefined, "close")}
                     onOpenSidequest={() => {
@@ -962,7 +1011,7 @@ function AppInner() {
                       )
                     }
                     confirmedTickets={state.confirmedTickets}
-                    onConfirmTicket={(idx: number) =>
+                    onConfirmTicket={(idx: number, title?: string) =>
                       modal.openConfirm({
                         title: "Confirm ticket",
                         text: "Are you sure you want to confirm this ticket?",
@@ -979,7 +1028,9 @@ function AppInner() {
                               {
                                 type: "arrival",
                                 at,
-                                note: `Ticket #${idx} confirmed`,
+                                note: `Ticket ${
+                                  title ? `"${title}"` : `#${idx}`
+                                } confirmed`,
                               },
                             ],
                           }));
@@ -1131,6 +1182,45 @@ function AppInner() {
                           )}
                         </div>
                       </BlurModal>
+                    );
+
+                  case "email":
+                    return (
+                      <EmailView
+                        key={layer.id}
+                        open={true}
+                        onClose={() => nav.closeTop()}
+                        swipeDx={swipeDx}
+                        swipeActive={swipeActive}
+                        swipeAnimating={swipeAnimating}
+                        messages={state.emailMessages || []}
+                        onMarkCompleted={(id: string) => {
+                          try {
+                            const at = Date.now();
+                            setState((s) => {
+                              const msgs = s.emailMessages || [];
+                              const msg = msgs.find((x) => x.id === id);
+                              if (!msg) return s;
+                              return {
+                                ...s,
+                                emailMessages: msgs.filter((x) => x.id !== id),
+                                tripEvents: [
+                                  ...s.tripEvents,
+                                  {
+                                    type: "arrival",
+                                    at,
+                                    note: `Mainquest completed: ${msg.body}`,
+                                  },
+                                ],
+                              };
+                            });
+                            try {
+                              showToast("Mainquest completed");
+                              nav.closeTop();
+                            } catch {}
+                          } catch {}
+                        }}
+                      />
                     );
 
                   case "editor":

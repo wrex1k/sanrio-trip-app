@@ -14,6 +14,7 @@ export default function HomeScreen({
   onAddMoment,
   onGoMemories,
   onGoSettings,
+  onGoEmail,
   onGoTickets,
   onOpenEditor,
   onOpenSidequest,
@@ -37,12 +38,14 @@ export default function HomeScreen({
   stopWidget?: boolean;
   widgetIndex?: number;
   setWidgetIndex?: React.Dispatch<React.SetStateAction<number>>;
+  onGoEmail?: () => void;
 }) {
   const ASSETS = {
     widgets: ["/assets/widgets/widget.png", "/assets/widgets/widget1.png"],
     icons: {
       camera: "/assets/icons/Camera.png",
       gallery: "/assets/icons/Photos.png",
+      email: "/assets/icons/Gmail.png",
       editor: "/assets/icons/Editor.png",
       sidequest: "/assets/icons/Magnifier.png",
       game: "/assets/icons/Game.png",
@@ -56,7 +59,14 @@ export default function HomeScreen({
   };
 
   const icons: Array<{
-    key: UnlockKey | "settings" | "tickets" | "game" | "editor" | "sidequest";
+    key:
+      | UnlockKey
+      | "settings"
+      | "tickets"
+      | "game"
+      | "editor"
+      | "sidequest"
+      | "email";
     label: string;
     isSettings?: boolean;
   }> = [
@@ -64,6 +74,7 @@ export default function HomeScreen({
     { key: "gallery", label: "Gallery" },
     { key: "tickets", label: "Tickets" },
     { key: "sidequest", label: "Sidequest" },
+    { key: "email", label: "Email" },
     { key: "game", label: "Racing" },
     { key: "editor", label: "Editor" },
     { key: "checkIn", label: "Check-in" },
@@ -92,6 +103,7 @@ export default function HomeScreen({
   }, [stopWidget, setWidgetIndex]);
 
   const displayedWidgetIndex = widgetIndex ?? localWidgetIndex;
+  const emailUnread = (state.emailMessages || []).filter((m) => !m.read).length;
 
   return (
     <div className="px-5">
@@ -207,6 +219,36 @@ export default function HomeScreen({
                   {!sidequestUnlocked && (
                     <div className="absolute inset-0 rounded-[18px] bg-black/20 flex items-center justify-center">
                       <LockGlyph />
+                    </div>
+                  )}
+                </div>
+                <div className="text-sm text-zinc-900/80 font-medium">
+                  {it.label}
+                </div>
+              </button>
+            );
+          }
+
+          if ((it.key as string) === "email") {
+            return (
+              <button
+                key={String(it.key)}
+                className="flex flex-col items-center gap-2 active:scale-[0.98] transition"
+                onClick={() => {
+                  if (typeof onGoEmail === "function") onGoEmail();
+                }}
+              >
+                <div className="relative">
+                  <div className="w-[64px] h-[64px] rounded-[18px] shadow-2xl bg-white/45 backdrop-blur overflow-hidden">
+                    <img
+                      src={ASSETS.icons.email}
+                      alt="Email"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  {emailUnread > 0 && (
+                    <div className="absolute -top-1 -right-1 flex items-center justify-center min-w-[22px] h-6 px-1.5 rounded-full bg-red-500 text-white text-xs font-semibold">
+                      {emailUnread > 9 ? "9+" : String(emailUnread)}
                     </div>
                   )}
                 </div>

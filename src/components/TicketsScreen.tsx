@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef } from "react";
 import { WALLPAPERS } from "../shared";
 
 export default function TicketsScreen({
@@ -8,27 +8,27 @@ export default function TicketsScreen({
 }: {
   openPreview: (blobUrl: string, id: string) => void;
   confirmedTickets: Record<number, boolean>;
-  onConfirmTicket: (idx: number) => void;
+  onConfirmTicket: (idx: number, title?: string) => void;
 }) {
-  const confirmTicket = (idx: number) => {
-    try {
-      onConfirmTicket(idx);
-    } catch {}
-  };
   const tickets = [
     { title: "Leopoldov - Šurany", img: "/assets/tickets/ticket1.jpg" },
     { title: "Šurany - Banská Bystrica", img: "/assets/tickets/ticket2.jpg" },
     { title: "Banská Bystrica - Brezno", img: "/assets/tickets/ticket3.jpg" },
   ];
-  const pointerRef = useRef<{
-    startX: number;
-    startY: number;
-    startTime: number;
-  }>({
+
+  const confirmTicket = (idx: number, title?: string) => {
+    try {
+      if (confirmedTickets?.[idx]) return;
+      onConfirmTicket(idx, title);
+    } catch {}
+  };
+
+  const pointerRef = useRef<{ startX: number; startY: number; startTime: number }>({
     startX: 0,
     startY: 0,
     startTime: 0,
   });
+
   const lastTouchRef = useRef<number>(0);
 
   return (
@@ -44,7 +44,7 @@ export default function TicketsScreen({
               onTouchStart={(e) => {
                 const touch = e.touches[0];
                 const r = pointerRef.current;
-                if (!r || !touch) return;
+                if (!touch) return;
                 r.startX = touch.clientX;
                 r.startY = touch.clientY;
                 r.startTime = performance.now();
@@ -52,54 +52,67 @@ export default function TicketsScreen({
               onTouchEnd={(e) => {
                 const touch = e.changedTouches?.[0];
                 const r = pointerRef.current;
-                if (!r || !touch) return;
+                if (!touch) return;
+
                 const dx = Math.abs((touch.clientX || 0) - (r.startX || 0));
                 const dy = Math.abs((touch.clientY || 0) - (r.startY || 0));
                 const dt = performance.now() - (r.startTime || 0);
+
                 if (dx < 12 && dy < 12 && dt < 500) {
                   lastTouchRef.current = performance.now();
-                  // Preload the ticket image; if it fails, fall back to a wallpaper
+
                   const tryLoad = (src: string, fallback: string) => {
                     const img = new Image();
                     img.onload = () => openPreview(src, `ticket:${i}`);
                     img.onerror = () => openPreview(fallback, `ticket:${i}`);
                     img.src = src;
                   };
+
                   const fallback = WALLPAPERS[i + 3] || WALLPAPERS[0];
                   tryLoad(ticket.img, fallback);
                 }
+
                 r.startX = r.startY = r.startTime = 0;
               }}
               onMouseDown={(e) => {
                 const r = pointerRef.current;
-                if (!r) return;
+
+                // guard proti "ghost click" po touche
                 if (performance.now() - lastTouchRef.current < 800) {
                   r.startX = r.startY = r.startTime = 0;
                   return;
                 }
+
                 r.startX = e.clientX;
                 r.startY = e.clientY;
                 r.startTime = performance.now();
               }}
               onMouseUp={(e) => {
                 const r = pointerRef.current;
-                if (!r) return;
+
                 const dx = Math.abs((e.clientX || 0) - (r.startX || 0));
                 const dy = Math.abs((e.clientY || 0) - (r.startY || 0));
                 const dt = performance.now() - (r.startTime || 0);
+
                 if (dx < 6 && dy < 6 && dt < 500) {
                   openPreview(ticket.img, `ticket:${i}`);
                 }
+
                 r.startX = r.startY = r.startTime = 0;
               }}
             >
               <div className="flex items-center justify-between">
                 <div className="font-semibold">{ticket.title}</div>
+
                 <button
+                  type="button"
+                  disabled={!!confirmedTickets?.[i]}
+                  aria-disabled={!!confirmedTickets?.[i]}
+                  title={confirmedTickets?.[i] ? "Already confirmed" : "Confirm ticket"}
                   onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    confirmTicket(i);
+                    confirmTicket(i, ticket.title);
                   }}
                   onMouseDown={(e) => {
                     e.stopPropagation();
@@ -113,17 +126,14 @@ export default function TicketsScreen({
                   onTouchEnd={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    // ensure confirm runs for touch as well
-                    confirmTicket(i);
+                    confirmTicket(i, ticket.title);
                   }}
                   className={
                     confirmedTickets?.[i]
-                      ? "text-green-600 p-2 rounded-full"
+                      ? "text-green-600 p-2 rounded-full opacity-80 cursor-default"
                       : "text-red-500 p-2 rounded-full hover:bg-red-100/60 active:scale-95"
                   }
-                  aria-label={
-                    confirmedTickets?.[i] ? "Confirmed" : "Confirm ticket"
-                  }
+                  aria-label={confirmedTickets?.[i] ? "Confirmed" : "Confirm ticket"}
                 >
                   <svg
                     width="20"

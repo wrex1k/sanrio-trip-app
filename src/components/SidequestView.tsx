@@ -68,6 +68,11 @@ const SIDEQUESTS: Sidequest[] = [
     completed: false,
   },
   { id: 13, description: "Zakývaj vodičovi autobusu.", completed: false },
+  {
+    id: 14,
+    description: "Polep brezno hello kitty nalepkami.",
+    completed: false,
+  },
 ];
 
 export default function SidequestView({

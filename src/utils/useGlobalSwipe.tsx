@@ -60,7 +60,20 @@ export default function useGlobalSwipe(nav: any) {
 
       const currentScreen = getCurrentScreen();
 
-      if (top?.name === "settings") {
+      if (top?.name === "settings" || top?.name === "email") {
+        tracking = startX <= EDGE;
+        startedFromEdge = tracking;
+        maybeTrack = true;
+        if (tracking) {
+          setSwipeAnimating(false);
+          setSwipeActive(true);
+        }
+        return;
+      }
+
+      // For memories behave like settings: only allow left-edge swipes to start
+      // so back-swipe is consistent with settings sheet behavior.
+      if (getCurrentScreen() === "memories") {
         tracking = startX <= EDGE;
         startedFromEdge = tracking;
         maybeTrack = true;
@@ -148,7 +161,10 @@ export default function useGlobalSwipe(nav: any) {
           // For settings and tickets only allow promotion on rightward swipes
           const currentScreen = getCurrentScreen();
           if (
-            (top?.name === "settings" || currentScreen === "tickets") &&
+            (top?.name === "settings" ||
+              top?.name === "email" ||
+              currentScreen === "tickets" ||
+              currentScreen === "memories") &&
             dx <= 0
           ) {
             return;
@@ -158,8 +174,10 @@ export default function useGlobalSwipe(nav: any) {
           // treat as startedFromEdge so the swipe can complete.
           startedFromEdge =
             top?.name === "settings" ||
+            top?.name === "email" ||
             currentScreen === "gallery" ||
             currentScreen === "tickets" ||
+            currentScreen === "memories" ||
             top?.name === "editor" ||
             top?.name === "sidequest";
           maybeTrack = false;
@@ -184,8 +202,10 @@ export default function useGlobalSwipe(nav: any) {
       const currentScreen = getCurrentScreen();
       if (
         top?.name === "settings" ||
+        top?.name === "email" ||
         currentScreen === "gallery" ||
         currentScreen === "tickets" ||
+        currentScreen === "memories" ||
         top?.name === "editor" ||
         top?.name === "sidequest"
       ) {
@@ -230,7 +250,7 @@ export default function useGlobalSwipe(nav: any) {
 
       const currentScreen = getCurrentScreen();
 
-      if (top?.name === "settings") {
+      if (top?.name === "settings" || top?.name === "email") {
         if (completeRight) {
           setSwipeAnimating(true);
           setSwipeDxImmediate(window.innerWidth);

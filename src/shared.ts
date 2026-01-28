@@ -27,6 +27,13 @@ export type AppState = {
   tripEvents: TripEvent[];
   photoNotes: Record<string, string>;
   confirmedTickets: Record<number, boolean>;
+  emailMessages?: Array<{
+    id: string;
+    at: number;
+    subject: string;
+    body: string;
+    read?: boolean;
+  }>;
 };
 
 export type PhotoRecord = {
