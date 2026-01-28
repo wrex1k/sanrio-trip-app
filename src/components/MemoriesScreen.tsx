@@ -40,17 +40,6 @@ export default function MemoriesScreen({
 
   return (
     <div className="min-h-screen px-5 pb-10" style={contentStyle}>
-      <div className="flex items-center gap-3 mt-3 mb-2">
-        <button
-          onClick={onBack}
-          className="rounded-full bg-white/6 px-3 py-2"
-          aria-label="Back"
-        >
-          ‹
-        </button>
-        <div className="text-lg font-semibold">Memories</div>
-      </div>
-
       {/* Timeline */}
       <div className="relative mt-5 pb-32">
         {/* vertical line */}
@@ -76,7 +65,9 @@ export default function MemoriesScreen({
           ))}
 
           {events.length === 0 && (
-            <div className="mt-8 text-center text-sm text-zinc-800/70">No memories yet</div>
+            <div className="mt-8 text-center text-sm text-zinc-800/70">
+              No memories yet
+            </div>
           )}
         </div>
       </div>

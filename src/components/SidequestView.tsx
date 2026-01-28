@@ -83,7 +83,10 @@ export default function SidequestView({
 
   const initialData = (() => {
     try {
-      const raw = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
+      const raw =
+        typeof window !== "undefined"
+          ? localStorage.getItem(STORAGE_KEY)
+          : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.quests)) {
@@ -99,7 +102,9 @@ export default function SidequestView({
   })();
 
   const [quests, setQuests] = useState<Sidequest[]>(initialData.quests);
-  const [selectedId, setSelectedId] = useState<number | null>(initialData.selectedId);
+  const [selectedId, setSelectedId] = useState<number | null>(
+    initialData.selectedId,
+  );
   const [justCompleted, setJustCompleted] = useState<string | null>(null);
 
   const available = useMemo(() => quests.filter((q) => !q.completed), [quests]);
@@ -144,7 +149,10 @@ export default function SidequestView({
     );
     // persist immediately so state survives the modal close
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ quests: updated, selectedId: null }));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ quests: updated, selectedId: null }),
+      );
     } catch {}
     setQuests(updated);
     setSelectedId(null);
@@ -179,9 +187,13 @@ export default function SidequestView({
                   Completed: {justCompleted}
                 </div>
               ) : selected ? (
-                <div className="text-base font-medium">{selected.description}</div>
+                <div className="text-base font-medium">
+                  {selected.description}
+                </div>
               ) : (
-                <div className="text-m text-white/70">Tap "Draw" to receive a sidequest!</div>
+                <div className="text-m text-white/70">
+                  Tap "Draw" to receive a sidequest!
+                </div>
               )}
             </div>
 

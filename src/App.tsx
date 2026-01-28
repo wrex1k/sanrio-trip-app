@@ -152,10 +152,9 @@ function normalizePass(s: string) {
   return (s || "").toString().trim().toLowerCase();
 }
 
-const CAMERA_PIN = "1234";
-const CAMERA_PIN_real = "20040260129";
+const CAMERA_PIN = "20040260129";
 const SIDEQUESTS_PIN = "iPaw OS";
-const CHECKIN_PIN = "my melody";
+const CHECKIN_PIN = "Mimmy";
 const RESET_PASS = "resetapp";
 const TEXT_PASS = ["open", "unlock"];
 

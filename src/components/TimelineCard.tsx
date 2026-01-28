@@ -2,21 +2,51 @@ import React, { useEffect, useMemo, useState } from "react";
 import { TripEvent } from "../shared";
 
 function TypeBadge({ e }: { e: TripEvent }) {
-  if (e.type === "photo") return null;
-  const label =
-    e.type === "checkin" ? "Check-in" : e.type === "checkout" ? "Check-out" : e.type === "arrival" ? e.note || "Moment" : "";
+  const rawNote = (e as any).note as string | undefined;
+  const explicitSidequest = (e as any).sidequestNote as string | undefined;
+  let label = "";
+  let emoji = "🎀";
+  let soft = "bg-white/70 text-zinc-800 ring-black/5";
+
+  if (e.type === "photo") {
+    label = "Photo";
+    emoji = "📸";
+    soft = "bg-sky-50/80 text-sky-700 ring-sky-200/70";
+  } else if (e.type === "checkin") {
+    label = "Check-in";
+    emoji = "📍";
+    soft = "bg-emerald-50/80 text-emerald-700 ring-emerald-200/70";
+  } else if (e.type === "checkout") {
+    label = "Check-out";
+    emoji = "🏁";
+    soft = "bg-fuchsia-50/80 text-fuchsia-700 ring-fuchsia-200/70";
+  } else if (e.type === "arrival") {
+    if (explicitSidequest || (rawNote && rawNote.startsWith("Sidequest:"))) {
+      label = "Sidequest";
+      emoji = "🧭";
+      soft = "bg-rose-50/80 text-pink-700 ring-pink-200/70";
+    } else {
+      label = rawNote || "Moment";
+      emoji = "✨";
+      soft = "bg-amber-50/80 text-amber-800 ring-amber-200/70";
+    }
+  }
+
   if (!label) return null;
-  const soft =
-    e.type === "arrival"
-      ? "bg-rose-50/80 text-pink-700 ring-pink-200/70"
-      : e.type === "checkout"
-      ? "bg-fuchsia-50/80 text-fuchsia-700 ring-fuchsia-200/70"
-      : "bg-white/70 text-zinc-800 ring-black/5";
+
   return (
-    <div className={["inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold", "ring-1 shadow-sm", soft].join(" ")}>
+    <div
+      className={[
+        "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold",
+        "ring-1 shadow-sm",
+        soft,
+      ].join(" ")}
+    >
       <span className="inline-block h-2 w-2 rounded-full bg-current opacity-70" />
       {label}
-      <span aria-hidden className="ml-1 opacity-80">🎀</span>
+      <span aria-hidden className="ml-1 opacity-80">
+        {emoji}
+      </span>
     </div>
   );
 }
@@ -24,20 +54,33 @@ function TypeBadge({ e }: { e: TripEvent }) {
 function ConfirmBadge({ confirmed }: { confirmed?: boolean }) {
   if (!confirmed) return null;
   return (
-    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">confirmed</span>
+    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+      confirmed
+    </span>
   );
 }
 
 function TicketBadge({ ticket }: { ticket?: any }) {
   if (!ticket) return null;
-  const text = typeof ticket === "string" ? ticket : typeof ticket === "boolean" ? "Ticket" : ticket.label ?? "Ticket";
+  const text =
+    typeof ticket === "string"
+      ? ticket
+      : typeof ticket === "boolean"
+        ? "Ticket"
+        : (ticket.label ?? "Ticket");
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">🎟️ {text}</span>
+    <span className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">
+      🎟️ {text}
+    </span>
   );
 }
 
 function MetaPill({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-full bg-zinc-50 px-3 py-1 text-[11px] font-medium text-zinc-600">{children}</span>;
+  return (
+    <span className="rounded-full bg-zinc-50 px-3 py-1 text-[11px] font-medium text-zinc-600">
+      {children}
+    </span>
+  );
 }
 
 export default function TimelineCard({
@@ -54,8 +97,14 @@ export default function TimelineCard({
   const timeText = useMemo(() => {
     const d = new Date(e.at);
     const now = new Date();
-    const isSameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const isSameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    const time = d.toLocaleTimeString(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
     return isSameDay ? `Today · ${time}` : d.toLocaleString();
   }, [e.at]);
 
@@ -69,7 +118,8 @@ export default function TimelineCard({
       const req = indexedDB.open(DB_NAME);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+        if (!db.objectStoreNames.contains(STORE))
+          db.createObjectStore(STORE, { keyPath: "id" });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -110,8 +160,16 @@ export default function TimelineCard({
   }, [e.photoId, e.type]);
 
   const title = (e as any).title ?? (e as any).name ?? e.type;
-  const note = (e as any).note as string | undefined;
-  const sidequestNote = (e as any).sidequestNote as string | undefined;
+  let note = (e as any).note as string | undefined;
+  let sidequestNote = (e as any).sidequestNote as string | undefined;
+
+  // If a sidequest was recorded as a note like "Sidequest: ...", prefer
+  // to surface it via `sidequestNote` and avoid showing it in the generic
+  // note paragraph. This keeps the badge text concise (just "Sidequest").
+  if (!sidequestNote && note && note.startsWith("Sidequest:")) {
+    sidequestNote = note.replace(/^Sidequest:\s*/i, "");
+    note = undefined;
+  }
   const ticket = (e as any).ticket;
   const confirmed = (e as any).confirmed as boolean | undefined;
 
@@ -125,36 +183,49 @@ export default function TimelineCard({
               <ConfirmBadge confirmed={confirmed} />
               <TicketBadge ticket={ticket} />
             </div>
-            <div className="mt-2 text-sm font-medium text-zinc-900/90 truncate">{title}</div>
           </div>
-          <div className="shrink-0"><MetaPill>{timeText}</MetaPill></div>
+          <div className="shrink-0">
+            <MetaPill>{timeText}</MetaPill>
+          </div>
         </div>
 
-        {(e.type === "arrival" || e.type === "checkout" || e.type === "checkin") && note && (
-          <p className="mt-3 text-sm leading-relaxed text-zinc-700">{note}</p>
-        )}
+        {(e.type === "arrival" ||
+          e.type === "checkout" ||
+          e.type === "checkin") &&
+          note && (
+            <p className="mt-3 text-sm leading-relaxed text-zinc-700">{note}</p>
+          )}
 
         {sidequestNote && (
-          <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            <span className="mr-1 font-medium">Side quest:</span>
-            {sidequestNote}
-          </div>
+          <div className="mt-3 text-sm text-zinc-900">{sidequestNote}</div>
         )}
 
         {e.type === "photo" && e.photoId && (
           <div className="mt-3">
             {photoUrl ? (
-              <button className="w-full overflow-hidden rounded-xl ring-1 ring-black/5" onClick={() => onOpenPhoto(e.photoId!)}>
-                <img src={photoUrl} alt={photoNote || "photo"} className="h-56 w-full object-cover block" />
+              <button
+                className="w-full overflow-hidden rounded-xl ring-1 ring-black/5"
+                onClick={() => onOpenPhoto(e.photoId!)}
+              >
+                <img
+                  src={photoUrl}
+                  alt={photoNote || "photo"}
+                  className="h-56 w-full object-cover block"
+                />
               </button>
             ) : (
-              <button className="w-full rounded-xl bg-zinc-50 px-4 py-4 text-sm font-medium text-zinc-800 ring-1 ring-black/5 active:scale-[0.99]" onClick={() => onOpenPhoto(e.photoId!)}>
+              <button
+                className="w-full rounded-xl bg-zinc-50 px-4 py-4 text-sm font-medium text-zinc-800 ring-1 ring-black/5 active:scale-[0.99]"
+                onClick={() => onOpenPhoto(e.photoId!)}
+              >
                 Open photo <span className="ml-2">📸</span>
               </button>
             )}
 
             {photoNote && (
-              <div className="mt-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-600">{photoNote}</div>
+              <div className="mt-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+                {photoNote}
+              </div>
             )}
           </div>
         )}
